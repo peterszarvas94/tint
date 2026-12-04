@@ -259,7 +259,7 @@ func main() {
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, _ *http.Request) { render(w, view, "home", pageData{}) })
 	mux.HandleFunc("GET /tint-editor.js", func(w http.ResponseWriter, r *http.Request) { http.ServeFile(w, r, "tint-editor.js") })
 	mux.HandleFunc("GET /sample", func(w http.ResponseWriter, r *http.Request) { http.ServeFile(w, r, "index.html") })
-	for _, file := range []string{"site.css", "tint.css", "site.js", "tabs.js", "demo.js", "demos.js", "tint.svg", "vendor/datastar.js"} {
+	for _, file := range []string{"shared/site.css", "tint.css", "site.js", "tabs.js", "demo.js", "demos.js", "tint.svg", "vendor/datastar.js"} {
 		mux.HandleFunc("GET /site/"+file, func(w http.ResponseWriter, r *http.Request) { http.ServeFile(w, r, "site/"+file) })
 	}
 	for _, section := range [][2]string{{"/docs", "/docs/install"}, {"/reference", "/docs/attributes"}, {"/examples", "/examples/basic"}, {"/demos", "/demos/script-tag"}} {

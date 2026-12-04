@@ -65,6 +65,20 @@ the docs, framework-free examples, and live Datastar, htmx, Alpine.js, and
 plain HTML demos. The Go handlers return Markdown as escaped text. The installed
 editor does not need the Go server.
 
-The site layout, styles, tabs, and syntax highlighting are adapted from
-Vanilia. The stylesheet matches Vanilia at `0639330`. The MIT notice is in
-`site/LICENSE-vanilia`.
+### Shared website design
+
+[DESIGN.md](DESIGN.md) documents the shared design. Vanilia owns that file and
+the shared stylesheet; Tint uses exact copies from the commit recorded in
+`site/shared/vanilia-revision`. Keep Tint's accent and editor settings in
+`site/tint.css`.
+
+From the Tint checkout, with a fetched Vanilia checkout alongside it:
+
+```sh
+bash scripts/sync-site-design.sh ../vanilia                   # sync origin/master
+bash scripts/sync-site-design.sh ../vanilia <merged-commit>   # sync a specific revision
+bash scripts/sync-site-design.sh --check ../vanilia           # verify the pin
+```
+
+The site templates, tabs, and syntax highlighting are adapted from Vanilia.
+The MIT notice is in `site/LICENSE-vanilia`.

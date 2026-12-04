@@ -1,4 +1,4 @@
-/* Vanilia website styles (the editor itself is styled by dist/vanilia-editor.css) */
+/* Shared Vanilia and Tint website styles. See DESIGN.md. */
 
 :root {
   color-scheme: light dark;
@@ -8,12 +8,10 @@
   --subtle-bg: light-dark(#f0f2f6, #101217);
   --text: light-dark(#171a21, #eceff4);
   --muted: light-dark(#5c6577, #95a0b3);
-  --accent: oklch(0.58 0.19 258);
   --accent-soft: oklch(from var(--accent) l c h / 0.14);
   --radius: 14px;
   --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --content: 1120px;
-  --ve-accent: var(--accent);
 
   /* The color-scheme <meta> holds the override; without JS it stays "light dark" */
   &:has(> head > meta[name="color-scheme"][content="light"]) {
@@ -422,7 +420,6 @@ p {
 .home-editor {
   max-width: 52rem;
   margin: 8px auto 0;
-  --ve-min-height: 220px;
   box-shadow: 0 30px 60px -30px rgb(15 23 42 / 0.35);
   border-radius: 12px;
 }
@@ -874,11 +871,16 @@ table {
 }
 
 .example-preview .row {
-  margin-bottom: 10px;
+  margin: 10px 0 0;
+  align-items: center;
+
+  & .hint {
+    margin: 0;
+  }
 }
 
-/* Plain <button>s inside example markup (not the editor's own chrome) */
-.example-preview button:not(.ve-root *) {
+/* Plain form buttons in the demo's action row. */
+.example-preview .row button {
   appearance: none;
   height: 32px;
   padding: 0 12px;
@@ -931,15 +933,6 @@ table {
 
   & > :last-child {
     margin-bottom: 0;
-  }
-}
-
-.example-preview vanilia-editor + .row {
-  margin: 10px 0 0;
-  align-items: center;
-
-  & .hint {
-    margin: 0;
   }
 }
 
@@ -1007,7 +1000,7 @@ kbd {
   font: 600 12px / 1.4 var(--mono);
 }
 
-/* Where a feature comes from: Squire (the engine) or Vanilia (this wrapper) */
+/* Feature origin and stack labels. */
 .badge {
   display: inline-block;
   padding: 1px 7px;
@@ -1027,19 +1020,9 @@ kbd {
   }
 }
 
-.badge--squire,
-.badge--vanilia {
+.badge--product {
   font-size: 12px;
-}
-
-.badge--squire {
-  color: light-dark(oklch(0.45 0.11 70), oklch(0.85 0.11 80));
-  background: light-dark(oklch(0.95 0.05 85), oklch(0.32 0.06 70));
-  border-color: light-dark(oklch(0.85 0.09 80), oklch(0.45 0.08 70));
-}
-
-.badge--vanilia {
-  color: light-dark(#1d4ed8, #93c5fd);
+  color: var(--feature-badge-text, var(--accent));
   background: var(--accent-soft);
   border-color: oklch(from var(--accent) l c h / 0.3);
 }
@@ -1115,9 +1098,6 @@ site-tabs {
   }
   & .code-block pre {
     max-block-size: 42rem;
-  }
-  & vanilia-editor {
-    --ve-max-height: min(60dvh, 34rem);
   }
 }
 
