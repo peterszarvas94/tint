@@ -7,9 +7,9 @@ Published release: https://registry.npmjs.org/markdown-actions/-/markdown-action
 Integrity: `sha512-SiQ+wowIL+FbBGNT4VrLrpnN2EsXKV7fDKMb5ptAahcz0QjlwZdtYUlrzufXCi7URuZRg1ZaIu22VEXRKd+vyQ==`
 
 These are adaptations of the source identified by the release's ESM source map
-(`src/index.js`, not `src/index-new.js`). `emphasis.js` retains the bold and
-italic rules and their word boundaries, `lines.js` retains the list and quote
-rules and selection mapping, and `detection.js` retains their active states.
+(`src/index.js`, not `src/index-new.js`). `emphasis.ts` retains the bold and
+italic rules and their word boundaries, `lines.ts` retains the list and quote
+rules and selection mapping, and `detection.ts` retains their active states.
 Tint uses its own headings, code, and resource commands. The adapted rules take
 a value and selection and return edits; Tint applies them to the textarea and
 owns input events and undo. Upstream insertion, debugging, configuration, and

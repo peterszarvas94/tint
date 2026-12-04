@@ -1,3 +1,5 @@
+import type { TintCommand } from "./types.js";
+
 export const styles = `
   :host {
     display: block;
@@ -140,10 +142,10 @@ const paths = {
   redo: '<path d="m16 5 5 5-5 5m5-5H9a5 5 0 0 0 0 10h3"/>',
 };
 
-export function icon(name) {
+export function icon(name: TintCommand) {
   if (/^h[1-6]$/.test(name)) {
     return `<span class="heading-icon" aria-hidden="true">${name.toUpperCase()}</span>`;
   }
   return `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-    stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${paths[name]}</svg>`;
+    stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${paths[name as keyof typeof paths]}</svg>`;
 }

@@ -2,6 +2,7 @@
 
 Tint is a form-associated Markdown editor. Copy `tint-editor.js` to a static
 site and import it directly. It includes the styles and editing engine.
+The `tint-editor` npm package also includes TypeScript declarations.
 
 ```html
 <script type="module" src="./tint-editor.js"></script>
@@ -54,10 +55,14 @@ embeds belongs to the surrounding application.
 
 ## Development
 
-Run `npm ci`, `npm run build`, and `npm run check`. Formatting rules in
-`src/commands.js` describe a text replacement and selection; the editor applies
-them to the textarea. The bold, italic, list, and quote rules are adapted from
-[`markdown-actions` 1.3.0](src/vendor/markdown-actions/README.md). The generated
+The editor source is strict TypeScript in `src/`. Run `npm ci`, `npm run build`,
+and `npm run check`. The development build uses Vite+ to generate
+`tint-editor.js` and `tint-editor.d.ts`. The site and browser use the checked-in
+bundle directly; importing it requires no build or separate stylesheet.
+
+Formatting rules in `src/commands.ts` describe a text replacement and selection;
+the editor applies them to the textarea. Bold, italic, lists, and quotes are
+adapted from [`markdown-actions` 1.3.0](src/vendor/markdown-actions/README.md). The generated
 `tint-editor.js` includes the upstream MIT notice. Tint uses the textarea's
 `setRangeText()` for scripted edits and keeps one undo history for typing, paste,
 and formatting. Use the toolbar or Ctrl/⌘+Z, Ctrl/⌘+Shift+Z, or Ctrl+Y.

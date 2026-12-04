@@ -1,16 +1,18 @@
 // Adapted from markdown-actions 1.3.0, src/operations/list.js,
 // src/operations/block.js and src/core/selection.js. See LICENSE and README.md.
 
+import type { MarkdownEdit, SelectedMarkdown } from "../../types.js";
+
 const bullet = /^[-*+] /;
 const ordered = /^\d+\.\s+/;
 const quote = /^> /;
 
-function surroundingNewlines(text, edge) {
-  const count = text.match(edge)[0].length;
+function surroundingNewlines(text: string, edge: RegExp) {
+  const count = text.match(edge)?.[0].length ?? 0;
   return /\S/.test(text) && count < 2 ? "\n".repeat(2 - count) : "";
 }
 
-function shiftPosition(position, start, originalLines, editedLines) {
+function shiftPosition(position: number, start: number, originalLines: string[], editedLines: string[]) {
   let oldStart = start;
   let newStart = start;
   for (const [index, original] of originalLines.entries()) {
@@ -24,7 +26,7 @@ function shiftPosition(position, start, originalLines, editedLines) {
   return position;
 }
 
-export function toggleLines({ value, selectionStart, selectionEnd }, kind) {
+export function toggleLines({ value, selectionStart, selectionEnd }: SelectedMarkdown, kind: "quote" | "ordered" | "bullet"): MarkdownEdit {
   const start = selectionStart === 0 ? 0 : value.lastIndexOf("\n", selectionStart - 1) + 1;
   const nextBreak = value.indexOf("\n", selectionEnd);
   const end = nextBreak === -1 ? value.length : nextBreak;
@@ -32,7 +34,7 @@ export function toggleLines({ value, selectionStart, selectionEnd }, kind) {
   const isQuote = kind === "quote";
   const prefix = isQuote ? quote : kind === "ordered" ? ordered : bullet;
   const opposite = kind === "ordered" ? bullet : ordered;
-  const marker = (index) => isQuote ? "> " : kind === "ordered" ? `${index + 1}. ` : "- ";
+  const marker = (index: number) => isQuote ? "> " : kind === "ordered" ? `${index + 1}. ` : "- ";
 
   const remove = lines.every((line) => prefix.test(line));
   const stripped = remove ? lines.map((line) => line.replace(prefix, "")) : lines;
@@ -46,8 +48,8 @@ export function toggleLines({ value, selectionStart, selectionEnd }, kind) {
   const firstLine = lines[0];
   const existing = isQuote ? firstLine.match(quote) : firstLine.match(prefix) ?? firstLine.match(opposite);
   const shift = existing && prefix.test(firstLine)
-    ? (position) => Math.max(start, position - existing[0].length)
-    : (position) => position + marker(0).length - (existing?.[0].length ?? 0);
+    ? (position: number) => Math.max(start, position - existing[0].length)
+    : (position: number) => position + marker(0).length - (existing?.[0].length ?? 0);
   let selectStart = shift(selectionStart);
   let selectEnd = shift(selectionEnd);
   if (selectionStart !== selectionEnd && !before && !after) {

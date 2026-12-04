@@ -1,8 +1,12 @@
 // Adapted from markdown-actions 1.3.0, src/core/detection.js.
 // Only formats exposed by Tint are returned.
 
-export function getActiveFormats({ value, selectionStart, selectionEnd }) {
-  const formats = [];
+import type { SelectedMarkdown } from "../../types.js";
+
+export type DetectedFormat = "bold" | "italic" | "bullet-list" | "numbered-list" | "quote";
+
+export function getActiveFormats({ value, selectionStart, selectionEnd }: SelectedMarkdown): DetectedFormat[] {
+  const formats: DetectedFormat[] = [];
   const start = selectionStart === 0 ? 0 : value.lastIndexOf("\n", selectionStart - 1) + 1;
   const nextBreak = value.indexOf("\n", selectionStart);
   const line = value.slice(start, nextBreak === -1 ? value.length : nextBreak);
@@ -18,7 +22,7 @@ export function getActiveFormats({ value, selectionStart, selectionEnd }) {
     formats.push("bold");
   }
 
-  const singleMarker = (character) => {
+  const singleMarker = (character: string) => {
     const marker = character === "*" ? "\\*" : character;
     return new RegExp(`(^|[^${marker}])${marker}[^${marker}]*$`).test(before)
       && new RegExp(`^[^${marker}]*${marker}(?!${marker})`).test(after);

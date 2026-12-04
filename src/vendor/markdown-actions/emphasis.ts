@@ -1,13 +1,17 @@
 // Adapted from markdown-actions 1.3.0, src/operations/inline.js and
 // src/core/selection.js. See LICENSE and README.md in this directory.
 
-const isEmphasis = (character) => character === "*" || character === "_";
-const isMarker = (character) => isEmphasis(character) || character === "~";
+import type { MarkdownEdit, SelectedMarkdown } from "../../types.js";
+
+type MarkerRun = { start: number; end: number };
+
+const isEmphasis = (character: string) => character === "*" || character === "_";
+const isMarker = (character: string) => isEmphasis(character) || character === "~";
 const openingPunctuation = /[(\[{"'“‘]/;
 const closingPunctuation = /[.,;:!?)\]}"'”’]/;
 
-function runsBetween(value, from, to) {
-  const runs = [];
+function runsBetween(value: string, from: number, to: number) {
+  const runs: MarkerRun[] = [];
   for (let i = from; i < to; i++) {
     const last = runs[runs.length - 1];
     if (last && value[last.start] === value[i]) last.end = i + 1;
@@ -16,17 +20,17 @@ function runsBetween(value, from, to) {
   return runs;
 }
 
-function findWrap(value, start, end, sizeOf) {
+function findWrap(value: string, start: number, end: number, sizeOf: (length: number) => number) {
   let open = start;
   while (open > 0 && isMarker(value[open - 1])) open--;
   let close = end;
   while (close < value.length && isMarker(value[close])) close++;
   const before = runsBetween(value, open, start).reverse();
   const after = runsBetween(value, end, close);
-  const size = (run) => sizeOf(run.end - run.start);
+  const size = (run: MarkerRun) => sizeOf(run.end - run.start);
 
   for (const character of ["*", "_"]) {
-    const carries = (run) => value[run.start] === character && size(run) > 0;
+    const carries = (run: MarkerRun) => value[run.start] === character && size(run) > 0;
     const opening = before.find(carries);
     const closing = after.find(carries);
     if (opening && closing && size(opening) === size(closing)) {
@@ -35,7 +39,7 @@ function findWrap(value, start, end, sizeOf) {
   }
 }
 
-function insideMarkers(value, start, end) {
+function insideMarkers(value: string, start: number, end: number) {
   for (;;) {
     while (start < end && isEmphasis(value[start])) start++;
     while (end > start && isEmphasis(value[end - 1])) end--;
@@ -50,7 +54,7 @@ function insideMarkers(value, start, end) {
   }
 }
 
-function targetRange(value, selectionStart, selectionEnd) {
+function targetRange(value: string, selectionStart: number, selectionEnd: number) {
   let start = selectionStart;
   let end = selectionEnd;
   const collapsed = start === end;
@@ -70,13 +74,13 @@ function targetRange(value, selectionStart, selectionEnd) {
   return inside;
 }
 
-export function toggleEmphasis({ value, selectionStart, selectionEnd }, bold) {
+export function toggleEmphasis({ value, selectionStart, selectionEnd }: SelectedMarkdown, bold: boolean): MarkdownEdit {
   const { start, end } = targetRange(value, selectionStart, selectionEnd);
   const hasSelection = selectionStart !== selectionEnd;
   const caret = Math.min(Math.max(selectionStart, start), end);
   // A marker run carries bold if it has at least two characters and italic if its length is odd.
-  const boldSize = (length) => length >= 2 ? 2 : 0;
-  const italicSize = (length) => length % 2;
+  const boldSize = (length: number) => length >= 2 ? 2 : 0;
+  const italicSize = (length: number) => length % 2;
   const wrap = findWrap(value, start, end, bold ? boldSize : italicSize);
   if (wrap) {
     return {

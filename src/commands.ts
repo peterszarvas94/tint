@@ -1,10 +1,23 @@
 import { getActiveFormats } from "./vendor/markdown-actions/detection.js";
+import type { DetectedFormat } from "./vendor/markdown-actions/detection.js";
 import { toggleEmphasis } from "./vendor/markdown-actions/emphasis.js";
 import { toggleLines } from "./vendor/markdown-actions/lines.js";
+import type { HeadingLevel, MarkdownEdit, SelectedMarkdown, TintCommand } from "./types.js";
+
+type Edit = (state: SelectedMarkdown) => MarkdownEdit | undefined;
+
+interface Command {
+  label: string;
+  edit?: Edit;
+  active?: (state: SelectedMarkdown) => unknown;
+  format?: DetectedFormat;
+  level?: HeadingLevel;
+  dialog?: boolean;
+}
 
 // Formatting commands describe one replacement and the selection after it.
 // The element applies that edit to its native textarea and owns history and events.
-export const commands = {
+export const commands: Record<TintCommand, Command> = {
   bold: adaptedCommand("Bold", "bold", (state) => toggleEmphasis(state, true)),
   italic: adaptedCommand("Italic", "italic", (state) => toggleEmphasis(state, false)),
   h1: headingCommand(1),
@@ -24,51 +37,51 @@ export const commands = {
   redo: { label: "Redo" },
 };
 
-function adaptedCommand(label, format, edit) {
+function adaptedCommand(label: string, format: DetectedFormat, edit: (state: SelectedMarkdown) => MarkdownEdit): Command {
   // Keep the upstream final selection direction.
   return { label, format, edit: (state) => ({ ...edit(state), selectDirection: "none" }) };
 }
 
-export function activeCommands(textarea) {
+export function activeCommands(textarea: SelectedMarkdown): Record<TintCommand, boolean> {
   const formats = getActiveFormats(textarea);
   const level = headingPrefix(textarea)?.[1].length;
   return Object.fromEntries(Object.entries(commands).map(([name, command]) => [
     name,
     command.level ? command.level === level
       : command.active ? Boolean(command.active(textarea))
-      : formats.includes(command.format),
-  ]));
+      : command.format !== undefined && formats.includes(command.format),
+  ])) as Record<TintCommand, boolean>;
 }
 
-function lineStart(value, offset) {
+function lineStart(value: string, offset: number) {
   return offset ? value.lastIndexOf("\n", offset - 1) + 1 : 0;
 }
 
-function lineEnd(value, offset) {
+function lineEnd(value: string, offset: number) {
   const end = value.indexOf("\n", offset);
   return end === -1 ? value.length : end;
 }
 
-function headingPrefix({ value, selectionStart }) {
+function headingPrefix({ value, selectionStart }: SelectedMarkdown) {
   const line = value.slice(lineStart(value, selectionStart), lineEnd(value, selectionStart));
   return /^(#{1,6})(?:[ \t]+|$)/.exec(line);
 }
 
-function headingCommand(level) {
+function headingCommand(level: HeadingLevel): Command {
   return { label: `Heading ${level}`, level, edit: (state) => heading(state, level) };
 }
 
-function heading(textarea, level) {
+function heading(textarea: SelectedMarkdown, level: HeadingLevel): MarkdownEdit {
   const { value, selectionStart, selectionEnd } = textarea;
   const start = lineStart(value, selectionStart);
   const prefix = headingPrefix(textarea);
   const end = start + (prefix?.[0].length ?? 0);
   const marker = prefix?.[1].length === level ? "" : `${"#".repeat(level)} `;
-  const shift = (offset) => Math.max(offset - end, 0) + start + marker.length;
+  const shift = (offset: number) => Math.max(offset - end, 0) + start + marker.length;
   return { text: marker, start, end, selectStart: shift(selectionStart), selectEnd: shift(selectionEnd) };
 }
 
-function inlineCodeRange({ value, selectionStart, selectionEnd }) {
+function inlineCodeRange({ value, selectionStart, selectionEnd }: SelectedMarkdown) {
   if (selectionStart === selectionEnd
     && value.slice(selectionStart - 1, selectionStart + 1) === "``"
     && value[selectionStart - 2] !== "`" && value[selectionStart + 1] !== "`") {
@@ -93,19 +106,19 @@ function inlineCodeRange({ value, selectionStart, selectionEnd }) {
   }
 }
 
-function backtickLength(text, minimum) {
+function backtickLength(text: string, minimum: number) {
   const longest = text.match(/`+/g)?.reduce((length, run) => Math.max(length, run.length), 0) ?? 0;
   return Math.max(minimum, longest + 1);
 }
 
-function inlineCode(textarea) {
+function inlineCode(textarea: SelectedMarkdown): MarkdownEdit | undefined {
   const { selectionStart: start, selectionEnd: end, value } = textarea;
   const range = inlineCodeRange(textarea);
   if (range) {
     const pad = /^ (?! +$).* $/s.test(range.content) ? 1 : 0;
     const content = range.content.slice(pad, range.content.length - pad);
     const markerLength = (range.to - range.from - range.content.length) / 2;
-    const shift = (offset) => range.from + Math.max(0,
+    const shift = (offset: number) => range.from + Math.max(0,
       Math.min(content.length, offset - range.from - markerLength - pad));
     return { text: content, start: range.from, end: range.to, selectStart: shift(start), selectEnd: shift(end) };
   }
@@ -117,9 +130,9 @@ function inlineCode(textarea) {
   return { text: `${ticks}${pad}${text}${pad}${ticks}`, start, end, selectStart: innerStart, selectEnd: innerStart + text.length };
 }
 
-function fencedCodeRange({ value, selectionStart, selectionEnd }) {
+function fencedCodeRange({ value, selectionStart, selectionEnd }: SelectedMarkdown) {
   // Match complete fenced blocks, skipping shorter runs inside their contents.
-  let open;
+  let open: { marker: string; from: number; start: number } | undefined;
   for (const match of value.matchAll(/^ {0,3}(`{3,}|~{3,})([^\n]*)$/gm)) {
     const [, marker, tail] = match;
     if (!open) {
@@ -135,12 +148,12 @@ function fencedCodeRange({ value, selectionStart, selectionEnd }) {
   }
 }
 
-function fencedCode(textarea) {
+function fencedCode(textarea: SelectedMarkdown): MarkdownEdit {
   const { selectionStart, selectionEnd, value } = textarea;
   const range = fencedCodeRange(textarea);
   if (range) {
     const content = value.slice(range.start, range.end);
-    const shift = (offset) => offset - range.start + range.from;
+    const shift = (offset: number) => offset - range.start + range.from;
     return { text: content, start: range.from, end: range.to, selectStart: shift(selectionStart), selectEnd: shift(selectionEnd) };
   }
   const start = lineStart(value, selectionStart);
@@ -148,11 +161,11 @@ function fencedCode(textarea) {
   const end = lineEnd(value, last);
   const text = value.slice(start, end);
   const fence = "`".repeat(backtickLength(text, 3));
-  const shift = (offset) => Math.min(offset, end) + fence.length + 1;
+  const shift = (offset: number) => Math.min(offset, end) + fence.length + 1;
   return { text: `${fence}\n${text}\n${fence}`, start, end, selectStart: shift(selectionStart), selectEnd: shift(selectionEnd) };
 }
 
-export function destination(url, image) {
+export function destination(url: string | URL, image: boolean) {
   const text = String(url).trim();
   if (!text || /[\u0000-\u001f\u007f]/.test(text)) return null;
   const scheme = /^[a-z][a-z\d+.-]*:/i.exec(text)?.[0].toLowerCase();
@@ -170,7 +183,7 @@ export function destination(url, image) {
     .replace(/&(?=(?:#[x\d]|[a-z])\w*;)/gi, "\\&");
 }
 
-export function resourceMarkup(url, label, image) {
+export function resourceMarkup(url: string, label: string, image: boolean) {
   const text = label.replace(/\r\n?|\n/g, " ").replace(/[\\[\]*_`<>&!]/g, "\\$&");
   return `${image ? "!" : ""}[${text}](${url})`;
 }

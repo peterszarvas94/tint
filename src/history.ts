@@ -1,16 +1,26 @@
+import type { EditorSnapshot } from "./types.js";
+
+type HistoryGroup = string | { active: boolean };
+type HistoryEntry = {
+  before: EditorSnapshot;
+  after: EditorSnapshot;
+  group: HistoryGroup | undefined;
+  time: number;
+};
+
 const limit = 100;
 const typingPause = 750;
 
 export class EditHistory {
-  #past = [];
-  #future = [];
+  #past: HistoryEntry[] = [];
+  #future: HistoryEntry[] = [];
 
   clear() {
     this.#past.length = 0;
     this.#future.length = 0;
   }
 
-  record(before, after, group, time) {
+  record(before: EditorSnapshot, after: EditorSnapshot, group?: HistoryGroup, time = 0) {
     if (before.value === after.value) return;
 
     const last = this.#past.at(-1);

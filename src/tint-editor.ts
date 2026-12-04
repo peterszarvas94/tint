@@ -1,15 +1,29 @@
 import { icon, styles } from "./appearance.js";
 import { activeCommands, commands, destination, resourceMarkup } from "./commands.js";
 import { EditHistory } from "./history.js";
+import type {
+  EditorSnapshot, HeadingLevel, ReplacementRange, SelectionDirection, TintCommand, TintCommandAlias, TintToolbarItem,
+} from "./types.js";
+
+export type { HeadingLevel, SelectionDirection, TintCommand, TintCommandAlias, TintToolbarItem } from "./types.js";
+
+type ResourceCommand = "link" | "image";
+type HistoryCommand = "undo" | "redo";
+type PendingResource = { name: ResourceCommand; start: number; end: number; direction: SelectionDirection };
 
 const defaultToolbar = "bold italic | h1 h2 h3 | bulletList orderedList blockquote | code codeBlock | link image | undo redo";
 const nativeFocusgroup = "focusGroup" in HTMLElement.prototype;
-const aliases = new Map([
+const aliases = new Map<string, TintCommand>([
   ["quote", "blockquote"],
   ["makeLink", "link"],
 ]);
-const historyCommands = new Map([["historyUndo", "undo"], ["historyRedo", "redo"]]);
+const historyCommands = new Map<string, HistoryCommand>([["historyUndo", "undo"], ["historyRedo", "redo"]]);
 const groupedInputs = new Set(["insertText", "deleteContentBackward", "deleteContentForward"]);
+const shortcuts: Partial<Record<string, TintCommand>> = { b: "bold", i: "italic", k: "link" };
+
+function isCommand(name: string | undefined): name is TintCommand {
+  return name !== undefined && Object.hasOwn(commands, name);
+}
 
 const template = document.createElement("template");
 template.innerHTML = `
@@ -40,34 +54,35 @@ export class TintEditor extends HTMLElement {
 
   #internals = this.attachInternals();
   #root = this.attachShadow({ mode: "open", delegatesFocus: true });
-  #textarea;
-  #toolbar;
-  #dialog;
-  #url;
-  #label;
-  #pending;
+  #textarea: HTMLTextAreaElement;
+  #toolbar: HTMLDivElement;
+  #dialog: HTMLDialogElement;
+  #url: HTMLInputElement;
+  #label: HTMLInputElement;
+  #pending?: PendingResource;
   #dirty = false;
   #formDisabled = false;
   #history = new EditHistory();
-  #observed;
-  #pendingInput;
-  #composition;
+  #observed: EditorSnapshot;
+  #pendingInput?: EditorSnapshot;
+  #composition?: { active: boolean };
   #committed = "";
-  #buttons = [];
+  #buttons: HTMLButtonElement[] = [];
 
   constructor() {
     super();
     this.#root.append(template.content.cloneNode(true));
     this.#internals.role = "group";
-    this.#textarea = this.#root.querySelector("textarea");
-    this.#toolbar = this.#root.querySelector(".toolbar");
-    this.#dialog = this.#root.querySelector("dialog");
-    this.#url = this.#dialog.querySelector('[name="url"]');
-    this.#label = this.#dialog.querySelector('[name="label"]');
+    // These controls are supplied by the static shadow template above.
+    this.#textarea = this.#root.querySelector("textarea")!;
+    this.#toolbar = this.#root.querySelector<HTMLDivElement>(".toolbar")!;
+    this.#dialog = this.#root.querySelector("dialog")!;
+    this.#url = this.#dialog.querySelector<HTMLInputElement>('[name="url"]')!;
+    this.#label = this.#dialog.querySelector<HTMLInputElement>('[name="label"]')!;
     this.#observed = this.#snapshot();
 
     this.#textarea.addEventListener("beforeinput", (event) => this.#beforeInput(event));
-    this.#textarea.addEventListener("input", (event) => this.#onInput(event));
+    this.#textarea.addEventListener("input", (event) => this.#onInput(event as InputEvent));
     this.#textarea.addEventListener("compositionstart", () => {
       this.#composition = { active: true };
     });
@@ -77,8 +92,9 @@ export class TintEditor extends HTMLElement {
     this.#textarea.addEventListener("select", () => this.#selectionChanged());
     this.#textarea.addEventListener("selectionchange", () => this.#selectionChanged());
     this.#textarea.addEventListener("keydown", (event) => this.#shortcut(event));
-    this.#root.addEventListener("focusout", ({ relatedTarget }) => {
-      if (relatedTarget && this.#root.contains(relatedTarget)) return;
+    this.#root.addEventListener("focusout", (event) => {
+      const { relatedTarget } = event as FocusEvent;
+      if (relatedTarget instanceof Node && this.#root.contains(relatedTarget)) return;
       if (this.value === this.#committed) return;
       this.#committed = this.value;
       this.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
@@ -89,8 +105,8 @@ export class TintEditor extends HTMLElement {
     });
 
     this.#toolbar.addEventListener("click", ({ target }) => {
-      const button = target.closest("button");
-      if (button) this.exec(button.dataset.command);
+      const name = (target as Element | null)?.closest("button")?.dataset.command;
+      if (isCommand(name)) this.exec(name);
     });
     if (!nativeFocusgroup) {
       this.#toolbar.addEventListener("focusin", ({ target }) => {
@@ -100,7 +116,7 @@ export class TintEditor extends HTMLElement {
     }
 
     this.#dialog.addEventListener("submit", (event) => this.#submitResource(event));
-    this.#dialog.querySelector('[value="cancel"]').addEventListener("click", () => this.#closeDialog());
+    this.#dialog.querySelector('[value="cancel"]')!.addEventListener("click", () => this.#closeDialog());
     this.#dialog.addEventListener("input", (event) => {
       event.stopPropagation();
       this.#url.setCustomValidity("");
@@ -114,9 +130,9 @@ export class TintEditor extends HTMLElement {
     // Preserve properties assigned by an embedder before the module loaded.
     for (const name of ["name", "defaultValue", "value", "toolbar", "disabled", "readOnly", "required", "placeholder", "rows"]) {
       if (!Object.hasOwn(this, name)) continue;
-      const value = this[name];
-      delete this[name];
-      this[name] = value;
+      const value: unknown = Reflect.get(this, name);
+      Reflect.deleteProperty(this, name);
+      Reflect.set(this, name, value);
     }
     this.#renderToolbar();
     this.#syncLabel();
@@ -125,7 +141,7 @@ export class TintEditor extends HTMLElement {
 
   disconnectedCallback() { this.#closeDialog(); }
 
-  attributeChangedCallback(name, previous, next) {
+  attributeChangedCallback(name: string, previous: string | null, next: string | null) {
     if (previous === next) return;
     switch (name) {
       case "value":
@@ -150,13 +166,13 @@ export class TintEditor extends HTMLElement {
     }
   }
 
-  get value() { return this.#textarea.value; }
-  set value(value) {
+  get value(): string { return this.#textarea.value; }
+  set value(value: string | null | undefined) {
     this.#dirty = true;
     this.#load(value);
   }
-  get defaultValue() { return this.getAttribute("value") ?? ""; }
-  set defaultValue(value) { this.setAttribute("value", value ?? ""); }
+  get defaultValue(): string { return this.getAttribute("value") ?? ""; }
+  set defaultValue(value: string | null | undefined) { this.setAttribute("value", value ?? ""); }
   get name() { return this.getAttribute("name") ?? ""; }
   set name(value) { this.setAttribute("name", value); }
   get disabled() { return this.hasAttribute("disabled"); }
@@ -168,10 +184,10 @@ export class TintEditor extends HTMLElement {
   get placeholder() { return this.#textarea.placeholder; }
   set placeholder(value) { this.setAttribute("placeholder", value); }
   get rows() { return this.#textarea.rows; }
-  set rows(value) { this.setAttribute("rows", value); }
+  set rows(value: number) { this.setAttribute("rows", String(value)); }
 
   get form() { return this.#internals.form; }
-  get labels() { return this.#internals.labels; }
+  get labels(): NodeListOf<HTMLLabelElement> { return this.#internals.labels as NodeListOf<HTMLLabelElement>; }
   get validity() { return this.#internals.validity; }
   get validationMessage() { return this.#internals.validationMessage; }
   get willValidate() { return this.#internals.willValidate; }
@@ -186,64 +202,64 @@ export class TintEditor extends HTMLElement {
     this.#closeDialog();
     this.setSelectionRange(0, 0);
   }
-  formStateRestoreCallback(state) {
+  formStateRestoreCallback(state: string | File | FormData | null) {
     if (typeof state === "string") this.value = state;
   }
-  formDisabledCallback(disabled) {
+  formDisabledCallback(disabled: boolean) {
     this.#formDisabled = disabled;
     this.#syncEditable();
   }
 
-  get toolbar() {
+  get toolbar(): (TintCommand | "|")[] {
     const layout = (this.getAttribute("toolbar") ?? defaultToolbar).trim();
     if (layout.toLowerCase() === "none") return [];
     return layout.split("|").map((group) => group.trim().split(/\s+/)
       .map((name) => aliases.get(name) ?? name)
-      .filter((name) => Object.hasOwn(commands, name)))
+      .filter(isCommand))
       .filter((group) => group.length)
       .flatMap((group, index) => index ? ["|", ...group] : group);
   }
-  set toolbar(layout) {
+  set toolbar(layout: string | readonly TintToolbarItem[] | null | undefined) {
     if (layout == null) this.removeAttribute("toolbar");
-    else this.setAttribute("toolbar", Array.isArray(layout) ? layout.join(" ") : layout);
+    else this.setAttribute("toolbar", Array.isArray(layout) ? layout.join(" ") : String(layout));
   }
 
   getMarkdown() { return this.value; }
-  setMarkdown(markdown) { this.value = markdown; }
-  focus(options) { this.#textarea.focus(options); }
+  setMarkdown(markdown: string | null | undefined) { this.value = markdown; }
+  focus(options?: FocusOptions) { this.#textarea.focus(options); }
   get selectionStart() { return this.#textarea.selectionStart; }
   get selectionEnd() { return this.#textarea.selectionEnd; }
-  get selectionDirection() { return this.#textarea.selectionDirection; }
-  setSelectionRange(start, end, direction) {
+  get selectionDirection(): SelectionDirection { return this.#textarea.selectionDirection; }
+  setSelectionRange(start: number, end: number, direction?: SelectionDirection) {
     this.#textarea.setSelectionRange(start, end, direction);
     this.#selectionChanged();
   }
   getSelectedText() { return this.value.slice(this.selectionStart, this.selectionEnd); }
-  isActive(name, { level } = {}) {
+  isActive(name: TintCommand | TintCommandAlias | "heading", { level }: { level?: HeadingLevel } = {}) {
     const command = name === "heading" ? `h${level}` : aliases.get(name) ?? name;
     const active = activeCommands(this.#textarea);
     return name === "heading" && level == null
-      ? [1, 2, 3, 4, 5, 6].some((n) => active[`h${n}`])
-      : Object.hasOwn(active, command) && active[command];
+      ? ([1, 2, 3, 4, 5, 6] as const).some((n) => active[`h${n}`])
+      : isCommand(command) && active[command];
   }
 
-  insertText(text) {
+  insertText(text: string | null | undefined) {
     return this.#canEdit && !this.#dialog.open && this.#replace(String(text ?? ""));
   }
-  insertImage(url, alt = "") {
+  insertImage(url: string | URL, alt = "") {
     return this.#canEdit && !this.#dialog.open && this.#insertResource("image", url, String(alt));
   }
-  exec(name, arg) {
+  exec(name: TintCommand | TintCommandAlias, arg?: string | URL) {
     name = aliases.get(name) ?? name;
-    if (!this.#canEdit || this.#dialog.open || !Object.hasOwn(commands, name)) return false;
+    if (!this.#canEdit || this.#dialog.open || !isCommand(name)) return false;
     const command = commands[name];
-    if (command.dialog) {
+    if (name === "link" || name === "image") {
       if (arg === undefined) return this.#openResource(name);
       return this.#insertResource(name, arg, this.getSelectedText());
     }
 
-    if (!command.edit) return this.#restoreHistory(name);
-    const edit = command.edit(this.#snapshot());
+    if (name === "undo" || name === "redo") return this.#restoreHistory(name);
+    const edit = command.edit?.(this.#snapshot());
     return edit ? this.#replace(edit.text, edit) : false;
   }
 
@@ -251,7 +267,7 @@ export class TintEditor extends HTMLElement {
     return this.isConnected && !this.#formDisabled && !this.disabled && !this.readOnly;
   }
 
-  #load(value) {
+  #load(value: string | null | undefined) {
     const text = String(value ?? "").replace(/\r\n?/g, "\n");
     if (this.value === text) return;
     this.#clearHistory();
@@ -287,9 +303,9 @@ export class TintEditor extends HTMLElement {
   }
 
   #syncLabel() {
-    const root = this.getRootNode();
-    const resolve = (name) => (this.getAttribute(name) ?? "").split(/\s+/)
-      .map((id) => root.getElementById?.(id)).filter(Boolean);
+    const root = this.getRootNode() as Document | DocumentFragment;
+    const resolve = (name: string) => (this.getAttribute(name) ?? "").split(/\s+/)
+      .map((id) => root.getElementById?.(id)).filter((element) => element != null);
     const labelled = resolve("aria-labelledby");
     const label = this.getAttribute("aria-label");
     const labels = labelled.length ? labelled : label ? [] : [...this.labels];
@@ -298,7 +314,7 @@ export class TintEditor extends HTMLElement {
       this.#textarea.ariaDescribedByElements = resolve("aria-describedby");
     }
     this.#textarea.setAttribute("aria-label", labelled.length || !label
-      ? labels.map((element) => element.textContent.trim()).join(" ") || "Markdown"
+      ? labels.map((element) => element.textContent?.trim()).join(" ") || "Markdown"
       : label);
   }
 
@@ -307,7 +323,7 @@ export class TintEditor extends HTMLElement {
     this.#toolbar.replaceChildren();
     this.#toolbar.hidden = !layout.length;
     this.#buttons = [];
-    let group;
+    let group: HTMLDivElement | undefined;
     for (const name of layout) {
       if (name === "|" || !group) {
         group = this.ownerDocument.createElement("div");
@@ -346,15 +362,16 @@ export class TintEditor extends HTMLElement {
     if (!this.#buttons.length) return;
     const active = activeCommands(this.#textarea);
     for (const button of this.#buttons) {
-      if (button.hasAttribute("aria-pressed")) {
-        button.setAttribute("aria-pressed", String(active[button.dataset.command]));
+      const name = button.dataset.command;
+      if (button.hasAttribute("aria-pressed") && isCommand(name)) {
+        button.setAttribute("aria-pressed", String(active[name]));
       }
     }
   }
 
-  #moveToolbarFocus(event) {
+  #moveToolbarFocus(event: KeyboardEvent) {
     const { key, target } = event;
-    const index = this.#buttons.indexOf(target);
+    const index = this.#buttons.indexOf(target as HTMLButtonElement);
     if (index < 0 || !["Home", "End", "ArrowLeft", "ArrowRight"].includes(key)) return;
     const last = this.#buttons.length - 1;
     const rtl = getComputedStyle(this.#toolbar).direction === "rtl";
@@ -364,25 +381,25 @@ export class TintEditor extends HTMLElement {
     this.#buttons[next].focus();
   }
 
-  #shortcut(event) {
+  #shortcut(event: KeyboardEvent) {
     if (event.defaultPrevented || !this.#canEdit || this.#dialog.open || event.isComposing
       || this.#composition?.active || !(event.metaKey || event.ctrlKey) || event.altKey) return;
     const key = event.key.toLowerCase();
-    let name;
+    let name: TintCommand | undefined;
     if (key === "z") name = event.shiftKey ? "redo" : "undo";
     else if (key === "y" && event.ctrlKey && !event.metaKey && !event.shiftKey) name = "redo";
-    else if (!event.shiftKey) name = { b: "bold", i: "italic", k: "link" }[key];
+    else if (!event.shiftKey) name = shortcuts[key];
     if (!name) return;
     event.preventDefault();
     this.exec(name);
   }
 
-  #openResource(name) {
+  #openResource(name: ResourceCommand) {
     this.#pending = {
       name, start: this.selectionStart, end: this.selectionEnd, direction: this.selectionDirection,
     };
-    this.#dialog.querySelector("h1").textContent = commands[name].label;
-    this.#dialog.querySelector("#resource-label").textContent = name === "image" ? "Alt text" : "Link text";
+    this.#dialog.querySelector("h1")!.textContent = commands[name].label;
+    this.#dialog.querySelector("#resource-label")!.textContent = name === "image" ? "Alt text" : "Link text";
     this.#dialog.returnValue = "";
     this.#url.value = "";
     this.#url.setCustomValidity("");
@@ -391,7 +408,7 @@ export class TintEditor extends HTMLElement {
     return true;
   }
 
-  #submitResource(event) {
+  #submitResource(event: SubmitEvent) {
     event.preventDefault();
     const pending = this.#pending;
     if (!pending || !this.#canEdit) return;
@@ -413,21 +430,21 @@ export class TintEditor extends HTMLElement {
     if (this.#dialog.open) this.#dialog.close();
   }
 
-  #insertResource(name, url, label) {
+  #insertResource(name: ResourceCommand, url: string | URL, label: string) {
     const image = name === "image";
     const safeDestination = url == null ? null : destination(url, image);
     if (!safeDestination) return false;
     return this.#replace(resourceMarkup(safeDestination, label || (image ? "" : String(url).trim()), image));
   }
 
-  #replace(text, {
+  #replace(text: string, {
     start = this.selectionStart,
     end = this.selectionEnd,
     direction = this.selectionDirection,
     selectStart,
     selectEnd,
     selectDirection = direction,
-  } = {}) {
+  }: ReplacementRange = {}) {
     const before = this.#snapshot();
     text = text.replace(/\r\n?/g, "\n");
     this.focus({ preventScroll: true });
@@ -444,7 +461,7 @@ export class TintEditor extends HTMLElement {
     return true;
   }
 
-  #snapshot() {
+  #snapshot(): EditorSnapshot {
     const { value, selectionStart, selectionEnd, selectionDirection } = this.#textarea;
     return { value, selectionStart, selectionEnd, selectionDirection };
   }
@@ -459,7 +476,7 @@ export class TintEditor extends HTMLElement {
     this.#pendingInput = this.#composition = undefined;
   }
 
-  #beforeInput(event) {
+  #beforeInput(event: InputEvent) {
     const command = historyCommands.get(event.inputType);
     if (command && event.cancelable && !event.defaultPrevented) {
       event.preventDefault();
@@ -470,7 +487,7 @@ export class TintEditor extends HTMLElement {
     this.#pendingInput = this.#snapshot();
   }
 
-  #onInput(event) {
+  #onInput(event: InputEvent) {
     const before = this.#pendingInput ?? this.#observed;
     this.#pendingInput = undefined;
     const { inputType, isComposing, timeStamp, composed } = event;
@@ -500,12 +517,12 @@ export class TintEditor extends HTMLElement {
     if (!composed && before.value !== after.value) this.#emitInput(inputType || "insertReplacementText", event.data);
   }
 
-  #writeSnapshot({ value, selectionStart, selectionEnd, selectionDirection }) {
+  #writeSnapshot({ value, selectionStart, selectionEnd, selectionDirection }: EditorSnapshot) {
     this.#textarea.value = value;
     this.#textarea.setSelectionRange(selectionStart, selectionEnd, selectionDirection);
   }
 
-  #restoreHistory(name) {
+  #restoreHistory(name: HistoryCommand) {
     const state = this.#history[name]();
     if (!state) return false;
     this.#pendingInput = this.#composition = undefined;
@@ -515,15 +532,21 @@ export class TintEditor extends HTMLElement {
     return true;
   }
 
-  #notifyEdit(inputType, data) {
+  #notifyEdit(inputType: string, data?: string) {
     this.#dirty = true;
     this.#syncForm();
     this.#syncPressed();
     this.#emitInput(inputType, data);
   }
 
-  #emitInput(inputType, data = null) {
+  #emitInput(inputType: string, data: string | null = null) {
     this.dispatchEvent(new InputEvent("input", { bubbles: true, composed: true, inputType, data }));
+  }
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    "tint-editor": TintEditor;
   }
 }
 

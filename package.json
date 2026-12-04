@@ -7,13 +7,21 @@
     "url": "git+https://github.com/peterszarvas94/tint.git"
   },
   "type": "module",
-  "exports": "./tint-editor.js",
-  "files": ["tint-editor.js"],
+  "types": "./tint-editor.d.ts",
+  "exports": {
+    ".": {
+      "types": "./tint-editor.d.ts",
+      "default": "./tint-editor.js"
+    }
+  },
+  "files": ["tint-editor.js", "tint-editor.d.ts"],
   "scripts": {
-    "build": "node scripts/build.js",
-    "check": "node scripts/build.js --check"
+    "build": "npm run typecheck && node scripts/build.js",
+    "check": "npm run typecheck && node scripts/build.js --check",
+    "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
-    "esbuild": "0.28.2"
+    "typescript": "7.0.2",
+    "vite-plus": "1.9.0"
   }
 }
