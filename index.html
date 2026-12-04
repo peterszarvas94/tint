@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tint — Markdown editor</title>
+  <link rel="icon" href="data:,">
+  <style>
+    :root {
+      color-scheme: light;
+      font: 1rem/1.5 system-ui, sans-serif;
+      background: #f3f5ef;
+      color: #242f29;
+      --accent: #285d46;
+      --muted: #4a6054;
+    }
+    body { margin: 0; }
+    main { max-inline-size: 47rem; margin-inline: auto; padding: clamp(1.5rem, 6vw, 4.5rem) 1rem 2rem; }
+    header { margin-block-end: 1.65rem; }
+    h1 { margin: 0; font: 600 clamp(2.75rem, 8vw, 4.25rem)/1 Georgia, serif; letter-spacing: -.05em; }
+    header p { margin: .6rem 0 0; color: var(--muted); }
+    form > label { display: block; font-weight: 650; margin-block-end: .4rem; }
+    tint-editor {
+      --te-surface: #fffefa;
+      --te-toolbar: #e7eee6;
+      --te-border: #8c9c91;
+      --te-accent: var(--accent);
+      --te-padding: clamp(.85rem, 3vw, 1.25rem);
+    }
+    .actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-block-start: .9rem; }
+    .actions button {
+      min-block-size: 2.75rem;
+      padding: .5rem .85rem;
+      font: inherit;
+      font-weight: 600;
+      border: 1px solid #8c9c91;
+      border-radius: .45rem;
+      color: inherit;
+      background: #fffefa;
+      cursor: pointer;
+    }
+    .actions button[type="submit"] { background: var(--accent); color: white; border-color: var(--accent); }
+    .actions button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    #status { color: var(--muted); min-block-size: 1.5em; margin: .8rem 0 0; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Tint</h1>
+      <p>A Markdown editor for HTML forms.</p>
+    </header>
+    <form method="post">
+      <label id="markdown-label" for="draft">Markdown</label>
+      <tint-editor id="draft" name="markdown" aria-labelledby="markdown-label"
+        required value="# Field notes
+
+Tint keeps your document as Markdown.
+
+- Select text to format it.
+- Save a draft and reload this page.
+"></tint-editor>
+      <div class="actions">
+        <button type="submit">Save draft</button>
+        <button type="reset">Reset editor</button>
+      </div>
+      <p id="status" role="status"></p>
+    </form>
+  </main>
+  <script type="module">
+    import "./tint-editor.js";
+
+    const form = document.querySelector("form");
+    const editor = document.querySelector("tint-editor");
+    const status = document.querySelector("#status");
+    const key = "tint-demo-draft";
+
+    try {
+      const saved = localStorage.getItem(key);
+      if (saved !== null) {
+        editor.value = saved;
+        status.textContent = "Saved draft loaded.";
+      }
+    } catch {
+      status.textContent = "Browser storage is unavailable.";
+    }
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const markdown = new FormData(form).get("markdown");
+      try {
+        localStorage.setItem(key, markdown);
+        status.textContent = "Draft saved in this browser.";
+      } catch {
+        status.textContent = "Could not save the draft in this browser.";
+      }
+    });
+    form.addEventListener("reset", () => { status.textContent = "Editor reset."; });
+    editor.addEventListener("input", () => { status.textContent = ""; });
+  </script>
+</body>
+</html>

@@ -1,0 +1,61 @@
+# Tint
+
+Tint is a form-associated Markdown editor. Copy `tint-editor.js` to a static
+site and import it directly. It includes the styles and editing engine.
+
+```html
+<script type="module" src="./tint-editor.js"></script>
+<form action="/notes" method="post">
+  <label for="notes">Notes</label>
+  <tint-editor id="notes" name="markdown" value="# Draft" required></tint-editor>
+  <button type="submit">Save</button>
+  <button type="reset">Reset</button>
+</form>
+```
+
+The textarea holds the CommonMark source. Tint does not parse, render, or
+reserialize it. Like a native textarea, it normalizes line endings to LF in
+JavaScript. When setting defaults in HTML, escape attribute content as usual.
+
+- `value` (attribute) and `defaultValue` (property) set the initial and reset
+  value. `editor.value` (property), `getMarkdown()` and `setMarkdown(markdown)`
+  read or replace the live value. A live assignment is silent and leaves the
+  reset value alone. Later default changes update the live value only while
+  pristine or after a reset.
+- `name`, `form`, `required`, `readonly`, `disabled`, `placeholder`, and `rows`
+  work as HTML attributes. `readonly` is `readOnly` in JavaScript. Named,
+  enabled editors submit as a normal form field. Use the usual form reset and
+  validity APIs.
+- `input` reports edits including formatting, insertion and undo. `change`
+  reports a changed value when focus leaves the editor, including its toolbar.
+- `toolbar="bold italic | h2 h3 | bulletList orderedList | link image"` sets
+  button order and groups; `toolbar="none"` hides it. In JavaScript, assign a
+  string, a flat array with `"|"` separators, or `null` to restore the default.
+- `exec(name, url?)` runs a command. Names: `bold`, `italic`, `h1`–`h6`,
+  `bulletList`, `orderedList`, `blockquote` (`quote`), `code`, `codeBlock`,
+  `link` (`makeLink`), `image`, `undo`, `redo`. `link` and `image` open a URL
+  dialog if no URL is passed. Use `insertImage(url, alt)` to specify alt text
+  directly. Relative URLs work; absolute URLs use HTTP(S) or, for links,
+  `mailto:`. Ctrl/⌘+B, Ctrl/⌘+I and Ctrl/⌘+K work from the textarea.
+- `focus()`, `selectionStart`, `selectionEnd`, `selectionDirection`,
+  `setSelectionRange(start, end, direction?)`, `getSelectedText()`,
+  `insertText(text)`, and `isActive(name, { level }?)` support external controls.
+  Active formatting is inferred from Markdown near the selection.
+
+Style with `--te-accent`, `--te-accent-text`, `--te-border`, `--te-surface`,
+`--te-toolbar`, `--te-radius`, `--te-padding`, or `--te-font`, or with
+`::part(frame)`, `::part(toolbar)`, `::part(textarea)` and `::part(dialog)`.
+
+The sample at `index.html` uses the real form submit event and `FormData` to
+save to browser storage. Reload restores the saved source; Reset restores the
+sample without changing the saved draft. Serve these two files over HTTP to
+use the sample without building anything. Persistence in other embeds belongs
+to the surrounding application.
+
+## Development
+
+Run `npm ci`, `npm run build`, and `npm run check`. The lockfile pins
+`markdown-actions` 1.3.0 and esbuild. The generated `tint-editor.js` includes the
+upstream MIT notice. Native undo uses the browser's editing commands; a
+browser that cannot apply them can still insert text, but does not get native
+undo for that fallback insertion.
