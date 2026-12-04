@@ -71,7 +71,7 @@ var examples = []page{
 
 var demos = []page{
 	{Slug: "script-tag", Title: "Script tag", Stack: "Script tag", Description: "Load Tint with one script tag and save a draft from a plain HTML form."},
-	{Slug: "datastar", Title: "Datastar", Stack: "Datastar + Go", Description: "Bind Tint to a signal and save Markdown over SSE."},
+	{Slug: "datastar", Title: "Datastar", Stack: "Datastar + Go", Description: "Submit Markdown with POST and receive the result over SSE."},
 	{Slug: "htmx", Title: "htmx", Stack: "htmx + Go", Description: "Post the editor like any form field and swap in the server’s response."},
 	{Slug: "alpine", Title: "Alpine.js", Stack: "Alpine.js", Description: "Bind the Markdown both ways with x-model."},
 }
