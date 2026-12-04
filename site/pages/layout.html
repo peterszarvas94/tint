@@ -1,0 +1,103 @@
+{{define "head"}}<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{if .Title}}{{.Title}} · {{end}}Tint</title>
+    <meta name="description" content="Tint is a drop-in Markdown editor web component: one custom element, one ES module, no build step." />
+    <link rel="icon" href="/site/tint.svg" type="image/svg+xml" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      try {
+        const t = localStorage.getItem("tint-theme");
+        if (t === "light" || t === "dark") document.querySelector('meta[name="color-scheme"]').content = t;
+      } catch {}
+    </script>
+    <script type="importmap">
+      {
+        "imports": {
+          "tint-editor": "/tint-editor.js",
+          "datastar": "/site/vendor/datastar.js",
+          "site": "/site/site.js",
+          "tabs": "/site/tabs.js",
+          "demos": "/site/demos.js",
+          "htmx.org": "https://cdn.jsdelivr.net/gh/bigskysoftware/htmx@v4.0.1/dist/htmx.esm.js",
+          "alpinejs": "https://cdn.jsdelivr.net/npm/alpinejs@3.17.5/dist/module.esm.js"
+        }
+      }
+    </script>
+    <link rel="modulepreload" href="/tint-editor.js" />
+    <link rel="modulepreload" href="/site/vendor/datastar.js" />
+    <link rel="modulepreload" href="/site/site.js" />
+    <link rel="stylesheet" href="/site/site.css" />
+    <link rel="stylesheet" href="/site/tint.css" />
+    <!-- The one module entry point: the editor first, so Datastar finds it defined -->
+    <script type="module">
+      import "tint-editor";
+      import "datastar";
+      import "site";
+      {{if eq .Active "demo"}}import "demos";{{end}}
+      {{if eq .Slug "htmx"}}import "htmx.org";{{end}}
+      {{if eq .Slug "alpine"}}import Alpine from "alpinejs"; Alpine.start();{{end}}
+    </script>
+{{end}}
+
+{{define "nav"}}
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+      <nav class="site-nav" aria-label="Main">
+        <a class="logo" href="/">
+          <img src="/site/tint.svg" width="28" height="28" alt="" />
+          Tint
+        </a>
+        <ul class="nav-links">
+          <li><a href="/docs" {{if eq .Active "guide"}}aria-current="true"{{end}}>Guide</a></li>
+          <li><a href="/reference" {{if eq .Active "reference"}}aria-current="true"{{end}}>Reference</a></li>
+          <li><a href="/examples" {{if or (eq .Active "examples") (eq .Active "demo")}}aria-current="true"{{end}}>Examples</a></li>
+          <li>
+            <a class="nav-icon" href="https://github.com/peterszarvas94/tint" target="_blank" rel="noopener noreferrer" aria-label="GitHub" title="GitHub">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.2 1.77 1.2 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.69 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg>
+            </a>
+          </li>
+        </ul>
+        <button type="button" class="icon-btn" aria-label="Toggle color theme" title="Toggle color theme"
+          data-on:click="@theme()">
+          <svg class="theme-icon theme-icon--system" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg>
+          <svg class="theme-icon theme-icon--light" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+          <svg class="theme-icon theme-icon--dark" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3a6.5 6.5 0 1 0 9 9 9 9 0 1 1-9-9"/></svg>
+        </button>
+      </nav>
+    </header>
+{{end}}
+
+{{define "foot"}}
+    <footer class="site-footer">
+      <p>
+        Tint · built on <a href="https://github.com/panphora/markdown-actions" target="_blank" rel="noopener noreferrer">markdown-actions</a>
+        · <a href="https://github.com/peterszarvas94/tint" target="_blank" rel="noopener noreferrer">Source on GitHub</a>
+        · <a href="https://www.npmjs.com/package/tint-editor" target="_blank" rel="noopener noreferrer">npm</a>
+      </p>
+    </footer>
+{{end}}
+
+{{define "code"}}<div class="code-block"><button type="button" class="copy-btn" data-on:click="@copy(el)">Copy</button><pre tabindex="0"><code data-highlight>{{formatSnippet .}}</code></pre></div>{{end}}
+
+{{define "sidebar"}}<button type="button" class="sidebar-toggle" popovertarget="sidebar" aria-controls="sidebar" aria-label="{{.Heading}} — {{.Section}} menu">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+        <span>{{.Heading}}</span>
+        <svg class="sidebar-toggle-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+      <nav class="sidebar" id="sidebar" popover data-hash-redirect aria-label="{{.Section}}">
+        {{range .Nav}}{{$group := .}}
+        <h2>{{with .Page}}<a href="{{.Href}}"{{if .Current}} aria-current="page"{{end}}>{{.Title}}</a>{{else}}{{.Name}}{{end}}</h2>
+        <ul>
+          {{range .Items}}<li><a href="{{.Href}}"{{if .Current}} aria-current="page"{{end}}{{if $group.Page}} data-on:click="el.closest('nav').hidePopover?.()"{{end}}>{{.Title}}</a></li>
+          {{end}}
+        </ul>
+        {{end}}
+      </nav>{{end}}
+
+{{define "pager"}}{{if or .Prev .Next}}<nav class="pager" aria-label="{{.Section}} pages">
+          {{with .Prev}}<a class="pager-prev" href="{{.Href}}"><span>Previous</span>{{.Title}}</a>{{end}}
+          {{with .Next}}<a class="pager-next" href="{{.Href}}"><span>Next</span>{{.Title}}</a>{{end}}
+        </nav>{{end}}{{end}}

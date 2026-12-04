@@ -1,0 +1,26 @@
+{{define "examples"}}{{template "head" .}}
+  </head>
+  <body>
+    {{template "nav" .}}
+    <div class="container with-sidebar">
+      {{template "sidebar" .}}
+      <main id="main" class="prose">
+        {{with .Example}}
+        <section class="example" id="{{.Slug}}">
+          <h1>{{.Title}}</h1>
+          <p class="lede">{{.Description}}</p>
+          <h2 id="code">Code</h2>
+          {{template "code" .Source}}
+          <p class="hint">
+             The code assumes the <a href="/docs/install">setup from the guide</a>.
+             Try the editor live in the <a href="/demos">interactive demos</a>.
+          </p>
+        </section>
+        {{end}}
+        {{template "pager" .}}
+      </main>
+    </div>
+    {{template "foot" .}}
+  </body>
+</html>
+{{end}}

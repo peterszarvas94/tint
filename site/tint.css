@@ -1,0 +1,39 @@
+/* Tint overrides for the shared Vanilia site stylesheet. */
+:root {
+  --accent: light-dark(oklch(0.52 0.21 292), oklch(0.74 0.14 292));
+}
+
+tint-editor {
+  --te-accent: var(--accent);
+  --te-accent-text: light-dark(white, #211535);
+  --te-surface: var(--card-bg);
+  --te-toolbar: var(--subtle-bg);
+  --te-border: var(--card-border);
+  --te-radius: 12px;
+}
+
+.badge--vanilia {
+  color: var(--accent);
+}
+
+.example-preview tint-editor + .row {
+  margin: 10px 0 0;
+  align-items: center;
+
+  & .hint {
+    margin: 0;
+  }
+}
+
+@supports not selector(:popover-open) {
+  @media (max-width: 860px) {
+    .sidebar-toggle {
+      display: none;
+    }
+
+    .sidebar[popover] {
+      display: block;
+      position: static;
+    }
+  }
+}

@@ -1,0 +1,274 @@
+{{define "docs"}}{{template "head" .}}
+  </head>
+  <body>
+    {{template "nav" .}}
+    <div class="container with-sidebar">
+      {{template "sidebar" .}}
+      <main id="main" class="prose">
+        <h1>{{.Heading}}</h1>
+        <p class="feature-origin">
+          <span>Feature origin:</span>
+          <a class="badge badge--vanilia" href="/docs/integrations">Tint</a>
+        </p>
+        {{.Doc}}
+        {{template "pager" .}}
+      </main>
+    </div>
+    {{template "foot" .}}
+  </body>
+</html>{{end}}
+
+{{define "doc/install"}}
+<p>Tint is one ES module, with its styles and <a href="https://github.com/panphora/markdown-actions">markdown-actions</a> built in. Load it with a script tag, an import map, or npm.</p>
+
+<h2 id="files">Files</h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Published files">
+  <table>
+    <thead><tr><th scope="col">File</th><th scope="col">Size (gzip)</th><th scope="col">What</th></tr></thead>
+    <tbody>
+      <tr><td><a href="/tint-editor.js"><code>tint-editor.js</code></a></td><td>~12 kB</td><td>ES module with the element, CSS, and editing engine.</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>Loading the module registers <code>&lt;tint-editor&gt;</code>. There is no separate stylesheet.</p>
+
+<h2 id="script-tag">Script tag</h2>
+<p>Add a module script to your page:</p>
+{{template "code" `<script type="module" src="https://cdn.jsdelivr.net/npm/tint-editor@0.1.0/tint-editor.js"></script>`}}
+<p>Then add the element in the body:</p>
+{{template "code" `<label for="notes">Notes</label>
+<tint-editor id="notes" name="body"></tint-editor>`}}
+
+<h3 id="script-api">Using the API</h3>
+<p>Wait for the element to be registered before reading its value or calling its methods.</p>
+{{template "code" `<script type="module">
+  await customElements.whenDefined("tint-editor");
+  const editor = document.querySelector("tint-editor");
+  editor.addEventListener("input", () => console.log(editor.value));
+</script>`}}
+
+<h3 id="cdn">Versions and unpkg</h3>
+<p>Pin the version to keep the same build. The module is also available on unpkg:</p>
+{{template "code" `<script type="module" src="https://unpkg.com/tint-editor@0.1.0/tint-editor.js"></script>`}}
+
+<h2 id="import-map">ES module with an import map</h2>
+{{template "code" `<script type="importmap">
+  {
+    "imports": {
+      "tint-editor": "https://cdn.jsdelivr.net/npm/tint-editor@0.1.0/tint-editor.js"
+    }
+  }
+</script>
+<script type="module">
+  import "tint-editor";
+</script>`}}
+<div class="callout">Place the import map before any module that imports Tint.</div>
+
+<h2 id="self-host">Self-hosting the file</h2>
+{{template "code" `curl -LO https://cdn.jsdelivr.net/npm/tint-editor@0.1.0/tint-editor.js`}}
+<p>Serve the file with your site and use its URL in the script tag or import map.</p>
+
+<h2 id="npm">npm and bundlers</h2>
+<h3 id="npm-install">From npm</h3>
+{{template "code" `npm install tint-editor`}}
+{{template "code" `import "tint-editor";
+
+const editor = document.querySelector("tint-editor");`}}
+{{end}}
+
+{{define "doc/usage"}}
+<p>Give the editor a visible label, a form field name, and optionally an initial value.</p>
+{{template "code" `<form method="post" action="/notes">
+  <label for="notes">Notes</label>
+  <tint-editor id="notes" name="body" value="# Draft" required></tint-editor>
+  <button type="submit">Save</button>
+  <button type="reset">Reset</button>
+</form>`}}
+<p>Save the submitted Markdown in your application and load it back through <code>editor.value</code>.</p>
+<p>See <a href="/docs/content">Content</a> for defaults and <a href="/docs/forms">Forms &amp; validation</a> for form behavior.</p>
+{{end}}
+
+{{define "doc/setup"}}
+<p>Configure each editor with <a href="/docs/attributes">HTML attributes</a>, then use <a href="/docs/api">properties</a> to change its settings from JavaScript.</p>
+{{template "code" `<tint-editor id="notes" aria-label="Notes"
+  toolbar="bold italic | link" rows="5"
+  placeholder="Write a note…"></tint-editor>`}}
+<h2 id="javascript">From JavaScript</h2>
+{{template "code" `const editor = document.querySelector("#notes");
+editor.toolbar = "bold italic | link image";
+editor.rows = 7;`}}
+<p>Use CSS custom properties to configure <a href="/docs/styling">styling and themes</a>.</p>
+{{end}}
+
+{{define "doc/content"}}
+<p>Tint keeps CommonMark as source. It does not parse or reserialize the document.</p>
+<h2 id="initial-content">Initial content</h2>
+<p>Set the <code>value</code> attribute in HTML or <code>defaultValue</code> in JavaScript. The default is restored by form reset and updates the live value while the editor is pristine.</p>
+{{template "code" `<tint-editor aria-label="Markdown" value="# A new draft"></tint-editor>`}}
+<h2 id="reading">Reading and writing</h2>
+<p><code>editor.value</code> is the current Markdown. Assignments are silent and leave the reset value alone. As with a native textarea, JavaScript values use LF line endings.</p>
+{{template "code" `const markdown = editor.value;
+editor.value = "# Restored draft";`}}
+<h2 id="showing">Showing Markdown</h2>
+<p>Use a readonly Tint field when readers need the source. When displaying saved text in other HTML elements, set <code>textContent</code> or escape it on the server.</p>
+{{end}}
+
+{{define "doc/forms"}}
+<p>Tint participates in native forms through <code>ElementInternals</code>. Set <code>name</code> to include the field in submission.</p>
+{{template "code" `<form method="post" action="/notes">
+  <label for="notes">Notes</label>
+  <tint-editor id="notes" name="body" value="# Draft" required></tint-editor>
+  <button type="submit">Save</button>
+  <button type="reset">Reset</button>
+</form>`}}
+<h2 id="validation">Validation and reset</h2>
+<p><code>required</code> blocks submission for an empty editable field. Reset restores the default. <code>readonly</code> prevents edits but still submits; <code>disabled</code> omits the field.</p>
+<h2 id="formdata">Reading the submitted value</h2>
+{{template "code" `const markdown = new FormData(form).get("body");`}}
+<p>See the live <a href="/demos/htmx">htmx example</a> for a form that posts to Go.</p>
+{{end}}
+
+{{define "doc/toolbar"}}
+<p>Set a space-separated list of commands. Use <code>|</code> to separate groups.</p>
+{{template "code" `<tint-editor aria-label="Markdown" toolbar="bold italic | h2 h3 | link image"></tint-editor>`}}
+<h2 id="javascript">From JavaScript</h2>
+{{template "code" `editor.toolbar = ["bold", "italic", "|", "link"];
+editor.toolbar = null; // Restore the default`}}
+<h2 id="headless">Your own controls</h2>
+<p>Use <code>toolbar="none"</code> to hide the toolbar and <code>editor.exec()</code> to run commands. See <a href="/docs/commands">Commands</a> and the <a href="/examples/api">JavaScript example</a>.</p>
+{{end}}
+
+{{define "doc/shortcuts"}}
+<p>Use these shortcuts from the textarea. On macOS, use <kbd>⌘</kbd> instead of <kbd>Ctrl</kbd>.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Keyboard shortcuts">
+  <table>
+    <thead><tr><th scope="col">Shortcut</th><th scope="col">Action</th></tr></thead>
+    <tbody>
+      <tr><th scope="row"><kbd>Ctrl</kbd> + <kbd>B</kbd></th><td>Bold</td></tr>
+      <tr><th scope="row"><kbd>Ctrl</kbd> + <kbd>I</kbd></th><td>Italic</td></tr>
+      <tr><th scope="row"><kbd>Ctrl</kbd> + <kbd>K</kbd></th><td>Insert link</td></tr>
+    </tbody>
+  </table>
+</div>
+<p>Use the arrow keys to move between toolbar buttons and <kbd>Esc</kbd> to dismiss a URL dialog. Undo and redo use the browser’s native shortcuts.</p>
+{{end}}
+
+{{define "doc/styling"}}
+<p>Tint follows the page’s color scheme. Set CSS custom properties on an individual editor or on a shared selector.</p>
+{{template "code" `tint-editor {
+  --te-accent: #573cc0;
+  --te-accent-text: white;
+  --te-radius: 0.5rem;
+}`}}
+<h2 id="tokens">CSS custom properties</h2>
+<p>Use <code>--te-accent</code>, <code>--te-accent-text</code>, <code>--te-border</code>, <code>--te-surface</code>, <code>--te-toolbar</code>, <code>--te-radius</code>, <code>--te-padding</code> and <code>--te-font</code>.</p>
+<h2 id="parts">Shadow parts</h2>
+<p>Style <code>::part(frame)</code>, <code>::part(toolbar)</code>, <code>::part(textarea)</code> and <code>::part(dialog)</code> directly.</p>
+<p>See <a href="/examples/theme">Custom theme</a> for a complete snippet.</p>
+{{end}}
+
+{{define "doc/events"}}
+<p>Tint sends ordinary bubbling <code>input</code> and <code>change</code> events.</p>
+{{template "code" `editor.addEventListener("input", () => console.log(editor.value));`}}
+<ul>
+  <li><code>input</code> fires as the user types, formats, inserts or undoes.</li>
+  <li><code>change</code> fires when the edited value is committed by leaving the editor.</li>
+</ul>
+<p>Assignments to <code>editor.value</code> and form reset do not fire edit events.</p>
+{{end}}
+
+{{define "doc/integrations"}}
+<p>Tint exposes <code>value</code> and ordinary input events for reactive bindings. Inside a form, it submits as a named field.</p>
+<ul>
+  <li><a href="/demos/script-tag">Script tag</a> — save a draft with a native HTML form.</li>
+  <li><a href="/demos/datastar">Datastar</a> — bind Markdown to a signal and send it over SSE.</li>
+  <li><a href="/demos/htmx">htmx</a> — send the editor with the form and swap the result.</li>
+  <li><a href="/demos/alpine">Alpine.js</a> — bind both ways through <code>x-model</code>.</li>
+</ul>
+{{end}}
+
+{{define "doc/browsers"}}
+<p>Tint uses ES modules, form-associated custom elements, and native dialogs. Use it in current Chromium, Firefox, or Safari. The demos have been verified in Chromium.</p>
+<h2 id="undo">Undo</h2>
+<p>Tint uses the browser’s editing commands for undoable toolbar edits. If a browser cannot apply one, Tint can still insert the text, but that fallback edit is not undoable.</p>
+{{end}}
+
+{{define "doc/attributes"}}
+<p>HTML attributes for <code>&lt;tint-editor&gt;</code>.</p>
+<div class="table-wrap ref-wrap" tabindex="0" role="region" aria-label="Editor attributes">
+  <table class="ref-table">
+    <thead><tr><th scope="col">Attribute</th><th scope="col">Description</th></tr></thead>
+    <tbody>
+      <tr id="attr-value"><th scope="row"><code>value</code></th><td>Initial Markdown and the value restored on form reset. <span class="ref-meta">Default: empty</span></td></tr>
+      <tr id="attr-name"><th scope="row"><code>name</code></th><td>Key used when the form submits.</td></tr>
+      <tr id="attr-form"><th scope="row"><code>form</code></th><td>ID of the associated form, if it is outside an enclosing form.</td></tr>
+      <tr id="attr-required"><th scope="row"><code>required</code></th><td>Blocks submission when the editable field is empty.</td></tr>
+      <tr id="attr-readonly"><th scope="row"><code>readonly</code></th><td>Prevents editing and formatting. The value is still submitted.</td></tr>
+      <tr id="attr-disabled"><th scope="row"><code>disabled</code></th><td>Prevents interaction and omits the field from submission.</td></tr>
+      <tr id="attr-toolbar"><th scope="row"><code>toolbar</code></th><td>Command names separated by spaces, with <code>|</code> between groups. Set to <code>none</code> to hide the toolbar.</td></tr>
+      <tr id="attr-rows"><th scope="row"><code>rows</code></th><td>Initial textarea height in lines. <span class="ref-meta">Default: 9</span></td></tr>
+      <tr id="attr-placeholder"><th scope="row"><code>placeholder</code></th><td>Hint displayed when the textarea is empty.</td></tr>
+    </tbody>
+  </table>
+</div>
+{{end}}
+
+{{define "doc/api"}}
+<p>The public interface of a <code>&lt;tint-editor&gt;</code> element.</p>
+<h2 id="properties">Editor properties</h2>
+<div class="table-wrap ref-wrap" tabindex="0" role="region" aria-label="Editor properties">
+  <table class="ref-table">
+    <thead><tr><th scope="col">Property</th><th scope="col">Description</th></tr></thead>
+    <tbody>
+      <tr><th scope="row"><code>value</code>, <code>defaultValue</code></th><td>Current Markdown and reset value, respectively.</td></tr>
+      <tr><th scope="row"><code>toolbar</code></th><td>Reads the current commands and separators. Assign a string, array, or <code>null</code>.</td></tr>
+      <tr><th scope="row"><code>selectionStart</code>, <code>selectionEnd</code>, <code>selectionDirection</code></th><td>Read selection offsets and direction from the textarea.</td></tr>
+      <tr><th scope="row"><code>name</code>, <code>readOnly</code>, <code>required</code>, <code>disabled</code>, <code>placeholder</code>, <code>rows</code></th><td>Reflected field settings.</td></tr>
+      <tr><th scope="row"><code>form</code>, <code>labels</code>, <code>validity</code>, <code>validationMessage</code>, <code>willValidate</code></th><td>Native form association and validation state.</td></tr>
+    </tbody>
+  </table>
+</div>
+<h2 id="methods">Editor methods</h2>
+<div class="table-wrap ref-wrap" tabindex="0" role="region" aria-label="Editor methods">
+  <table class="ref-table">
+    <thead><tr><th scope="col">Method</th><th scope="col">Description</th></tr></thead>
+    <tbody>
+      <tr><th scope="row"><code>getMarkdown()</code>, <code>setMarkdown(text)</code></th><td>Read or set the current Markdown.</td></tr>
+      <tr><th scope="row"><code>exec(name, url?)</code></th><td>Run a <a href="/docs/commands">command</a>. A link or image opens a dialog when called without a URL.</td></tr>
+      <tr><th scope="row"><code>insertText(text)</code>, <code>insertImage(url, alt?)</code></th><td>Replace the current selection with text or an image reference.</td></tr>
+      <tr><th scope="row"><code>focus()</code>, <code>getSelectedText()</code>, <code>setSelectionRange(start, end, direction?)</code></th><td>Focus the textarea and work with its selection.</td></tr>
+      <tr><th scope="row"><code>isActive(name, options?)</code></th><td>Check formatting around the selection. For a heading level, use <code>isActive("heading", { level: 2 })</code>.</td></tr>
+      <tr><th scope="row"><code>checkValidity()</code>, <code>reportValidity()</code></th><td>Check constraints or report them through the browser.</td></tr>
+    </tbody>
+  </table>
+</div>
+<h2 id="events">Events</h2>
+<p>Listen for <code>input</code> and <code>change</code> as described in <a href="/docs/events">Events</a>.</p>
+<h2 id="package">Package export</h2>
+<p>The module registers the tag when imported and exports <code>TintEditor</code>.</p>
+{{end}}
+
+{{define "doc/commands"}}
+<p>Run a command with <code>editor.exec()</code> or show it in the <code>toolbar</code> layout.</p>
+<h2 id="list">Command list</h2>
+<div class="table-wrap ref-wrap" tabindex="0" role="region" aria-label="Editor commands">
+  <table class="ref-table">
+    <thead><tr><th scope="col">Command</th><th scope="col">Action</th></tr></thead>
+    <tbody>
+      <tr><th scope="row"><code>bold</code>, <code>italic</code></th><td>Toggle inline emphasis.</td></tr>
+      <tr><th scope="row"><code>h1</code>–<code>h6</code></th><td>Toggle an ATX heading.</td></tr>
+      <tr><th scope="row"><code>bulletList</code>, <code>orderedList</code>, <code>blockquote</code></th><td>Format lines as a list or quote. <code>quote</code> aliases <code>blockquote</code>.</td></tr>
+      <tr><th scope="row"><code>code</code>, <code>codeBlock</code></th><td>Toggle inline or fenced code.</td></tr>
+      <tr><th scope="row"><code>link</code>, <code>image</code></th><td>Open a URL dialog or insert directly when given a URL. <code>makeLink</code> aliases <code>link</code>.</td></tr>
+      <tr><th scope="row"><code>undo</code>, <code>redo</code></th><td>Run browser-native undo or redo.</td></tr>
+    </tbody>
+  </table>
+</div>
+<h2 id="running">Running commands</h2>
+{{template "code" `editor.exec("bold");
+editor.exec("makeLink", "https://example.com");
+editor.insertImage("/photo.jpg", "A caption for the photo");`}}
+<p>Links allow HTTP(S), relative URLs, and <code>mailto:</code>. Images allow HTTP(S) and relative URLs.</p>
+<h2 id="shortcuts">Keyboard shortcuts</h2>
+<p>From the textarea, use <kbd>Ctrl</kbd>/<kbd>⌘</kbd> with <kbd>B</kbd>, <kbd>I</kbd>, or <kbd>K</kbd> for Bold, Italic, and Link. Use the arrow keys to navigate toolbar buttons.</p>
+{{end}}

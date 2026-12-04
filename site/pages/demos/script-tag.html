@@ -1,0 +1,16 @@
+<script type="module" src="/site/demo.js"></script>
+<form method="post" data-draft>
+  <label class="editor-label" for="draft">Markdown</label>
+  <tint-editor id="draft" name="body" required rows="7" value="# Field notes
+
+Tint keeps your document as Markdown.
+
+- Select text to format it.
+- Save a draft and reload this page.
+"></tint-editor>
+  <div class="row">
+    <button type="submit">Save draft</button>
+    <button type="reset">Reset</button>
+  </div>
+  <p class="hint" role="status"></p>
+</form>

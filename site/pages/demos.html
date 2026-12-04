@@ -1,0 +1,58 @@
+{{define "demos"}}{{template "head" .}}
+  </head>
+  <body>
+    {{template "nav" .}}
+    <div class="container with-sidebar">
+      {{template "sidebar" .}}
+      <main id="main" class="prose prose--wide">
+        {{with .Example}}
+        <section class="demo" id="{{.Slug}}" data-demo>
+          <p class="demo-stack"><span class="badge badge--stack">{{.Stack}}</span></p>
+          <h1>{{.Title}}</h1>
+          <p class="lede">{{.Description}}</p>
+          <site-tabs>
+            <div class="tab-list" role="tablist" aria-label="{{.Title}} demo">
+              <button type="button" role="tab" id="{{.Slug}}-editor-tab" data-panel="editor" aria-selected="true" tabindex="0">Editor</button>
+              <button type="button" role="tab" id="{{.Slug}}-output-tab" data-panel="output" aria-selected="false" tabindex="-1">Output Markdown</button>
+              <button type="button" role="tab" id="{{.Slug}}-code-tab" data-panel="code" aria-selected="false" tabindex="-1">Code</button>
+            </div>
+            <section role="tabpanel" id="editor" aria-labelledby="{{.Slug}}-editor-tab">
+              <div class="demo-panel example-preview">
+                  {{.HTML}}
+              </div>
+            </section>
+            <section role="tabpanel" id="output" aria-labelledby="{{.Slug}}-output-tab" data-output-panel hidden="until-found">
+              <div class="demo-panel">
+                <p class="hint" role="status">Current Markdown source</p>
+                <div class="code-block"><button type="button" class="copy-btn" data-on:click="@copy(el)">Copy</button><pre tabindex="0"><code></code></pre></div>
+              </div>
+            </section>
+            <section role="tabpanel" id="code" aria-labelledby="{{.Slug}}-code-tab" hidden="until-found">
+              <div class="demo-panel">
+                <h2>Integration code</h2>
+                {{template "code" .Source}}
+                {{if .Client}}
+                <h2>Browser script</h2>
+                {{template "code" .Client}}
+                {{end}}
+                {{if .Server}}
+                <h2 id="server">Server</h2>
+                  <p>The Go handler behind it, straight from <code>cmd/site/integrations.go</code>:</p>
+                {{template "code" .Server}}
+                {{end}}
+              </div>
+            </section>
+          </site-tabs>
+          <p class="hint">
+            The editor runs the code shown in the Code tab, with the <a href="/docs/install">setup from the guide</a>.
+            See <a href="/examples">generic examples</a> for framework-free snippets.{{if .Client}} <a href="/sample">Open the standalone sample.</a>{{end}}
+          </p>
+        </section>
+        {{end}}
+        {{template "pager" .}}
+      </main>
+    </div>
+    {{template "foot" .}}
+  </body>
+</html>
+{{end}}
