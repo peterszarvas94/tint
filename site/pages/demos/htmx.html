@@ -1,0 +1,12 @@
+<form method="post" action="/api/htmx/save"
+  hx-post="/api/htmx/save" hx-target="#htmx-output" hx-swap="innerHTML">
+  <label class="editor-label" for="draft">Markdown</label>
+  <tint-editor id="draft" name="body" required rows="6" value="# htmx
+
+Tint submits with the rest of the form."></tint-editor>
+  <div class="row">
+    <button type="submit">Save</button>
+    <button type="reset">Reset</button>
+  </div>
+</form>
+<div id="htmx-output" class="result" role="status"></div>

@@ -1,0 +1,84 @@
+{{define "home"}}{{template "head" .}}
+  </head>
+  <body>
+    {{template "nav" .}}
+    <main id="main" class="container">
+      <section class="hero">
+        <h1>A Markdown editor you can just drop in</h1>
+        <p class="lede">
+          <code>&lt;tint-editor&gt;</code> is one custom element that works in any stack (plain HTML,
+          Datastar, htmx, Alpine.js or a bundler) with one script and no build step.
+        </p>
+        <div class="hero-actions">
+          <a class="btn btn--primary" href="/docs/install">Get started</a>
+          <a class="btn" href="/demos">Try the demos</a>
+          <a class="btn" href="/examples">See examples</a>
+        </div>
+        <div class="hero-install">
+{{template "code" `<script type="module" src="https://cdn.jsdelivr.net/npm/tint-editor@0.1.0/tint-editor.js"></script>
+
+<tint-editor name="body" aria-label="Markdown"></tint-editor>`}}
+        </div>
+      </section>
+
+      <tint-editor class="home-editor" aria-label="Try Tint" rows="8" value="# A little Tint
+
+Select some text and try **bold**, a list, or a link.
+
+> What you type is what you save.
+"></tint-editor>
+
+      <div class="features">
+        <div class="card">
+          <h3>Works like a form field</h3>
+          <p>Form-associated via <code>ElementInternals</code>: <code>name</code>, <code>required</code>, <code>FormData</code> and form reset just work.</p>
+        </div>
+        <div class="card">
+          <h3>One file, no build step</h3>
+          <p>One ES module with styles and <code>markdown-actions</code> built in. Load it from a script tag or from npm.</p>
+        </div>
+        <div class="card">
+          <h3>Links and images</h3>
+          <p>Insert by URL, add alt text, and undo the insertion in one step.</p>
+        </div>
+        <div class="card">
+          <h3>Your design system</h3>
+          <p>Customize the editor with <code>--te-*</code> CSS variables. It follows the page’s color scheme.</p>
+        </div>
+        <div class="card">
+          <h3>Your toolbar</h3>
+          <p>Arrange the buttons you need, or hide the toolbar and build your own with <code>editor.exec()</code>.</p>
+        </div>
+        <div class="card">
+          <h3>CommonMark source</h3>
+          <p>A native textarea keeps your Markdown as source, with the browser’s own selection and undo.</p>
+        </div>
+      </div>
+
+      <h2 class="section-title">Three steps</h2>
+      <p class="section-lede">Load one script, add the field to a form, and save the Markdown.</p>
+      <div class="steps">
+        <div class="card">
+          <h3>1. Load it</h3>
+{{template "code" `<script type="module" src="/vendor/tint-editor.js"></script>`}}
+          <p class="hint">For npm and CDN options, see <a href="/docs/install">Installation</a>.</p>
+        </div>
+        <div class="card">
+          <h3>2. Use it</h3>
+{{template "code" `<form method="post" action="/posts">
+  <tint-editor name="body" aria-label="Markdown" required></tint-editor>
+  <button type="submit">Save</button>
+</form>`}}
+        </div>
+        <div class="card">
+          <h3>3. Read the source</h3>
+{{template "code" `// Go: read the submitted Markdown
+body := r.FormValue("body")`}}
+          <p class="hint">See <a href="/docs/forms">Forms &amp; validation</a>.</p>
+        </div>
+      </div>
+    </main>
+    {{template "foot" .}}
+  </body>
+</html>
+{{end}}

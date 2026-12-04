@@ -48,9 +48,9 @@ Style with `--te-accent`, `--te-accent-text`, `--te-border`, `--te-surface`,
 
 The sample at `index.html` uses the real form submit event and `FormData` to
 save to browser storage. Reload restores the saved source; Reset restores the
-sample without changing the saved draft. Serve these two files over HTTP to
-use the sample without building anything. Persistence in other embeds belongs
-to the surrounding application.
+sample without changing the saved draft. Serve the repository over HTTP and
+open `/` for the standalone sample (or `/sample` from the Go site). Persistence in other
+embeds belongs to the surrounding application.
 
 ## Development
 
@@ -59,3 +59,12 @@ Run `npm ci`, `npm run build`, and `npm run check`. The lockfile pins
 upstream MIT notice. Native undo uses the browser's editing commands; a
 browser that cannot apply them can still insert text, but does not get native
 undo for that fallback insertion.
+
+Run `go run ./cmd/site` from the repository root for the website. It serves
+the docs, framework-free examples, and live Datastar, htmx, Alpine.js, and
+plain HTML demos. The Go handlers return Markdown as escaped text. The installed
+editor does not need the Go server.
+
+The site layout, styles, tabs, and syntax highlighting are adapted from
+Vanilia. The stylesheet matches Vanilia at `0639330`. The MIT notice is in
+`site/LICENSE-vanilia`.

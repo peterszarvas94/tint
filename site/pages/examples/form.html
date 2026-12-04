@@ -1,0 +1,19 @@
+<form id="example-form" method="post">
+  <label class="editor-label" for="draft">Markdown</label>
+  <tint-editor id="draft" name="body" required rows="4" value="# Draft"></tint-editor>
+  <div class="actions">
+    <button class="button primary" type="submit">Submit</button>
+    <button class="button" type="reset">Reset</button>
+  </div>
+  <output id="form-value" class="demo-result" aria-live="polite"></output>
+</form>
+
+<script type="module">
+  const form = document.querySelector("#example-form");
+  const result = document.querySelector("#form-value");
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    result.textContent = new FormData(form).get("body");
+  });
+  form.addEventListener("reset", () => { result.textContent = ""; });
+</script>
