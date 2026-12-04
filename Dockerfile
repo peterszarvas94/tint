@@ -6,6 +6,7 @@ COPY cmd/ cmd/
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/tint-site ./cmd/site
 
 FROM alpine:3.24
+RUN apk add --no-cache curl
 WORKDIR /app
 COPY --from=build /out/tint-site ./tint-site
 COPY site/ ./site/
