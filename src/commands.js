@@ -1,26 +1,33 @@
-import {
-  getActiveFormats, toggleBold, toggleItalic, toggleBulletList, toggleNumberedList, toggleQuote,
-} from "markdown-actions";
+import { getActiveFormats } from "./vendor/markdown-actions/detection.js";
+import { toggleEmphasis } from "./vendor/markdown-actions/emphasis.js";
+import { toggleLines } from "./vendor/markdown-actions/lines.js";
 
+// Formatting commands describe one replacement and the selection after it.
+// The element applies that edit to its native textarea and owns history and events.
 export const commands = {
-  bold: { label: "Bold", run: toggleBold, format: "bold" },
-  italic: { label: "Italic", run: toggleItalic, format: "italic" },
-  h1: { label: "Heading 1", level: 1 },
-  h2: { label: "Heading 2", level: 2 },
-  h3: { label: "Heading 3", level: 3 },
-  h4: { label: "Heading 4", level: 4 },
-  h5: { label: "Heading 5", level: 5 },
-  h6: { label: "Heading 6", level: 6 },
-  bulletList: { label: "Bulleted list", run: toggleBulletList, format: "bullet-list" },
-  orderedList: { label: "Numbered list", run: toggleNumberedList, format: "numbered-list" },
-  blockquote: { label: "Block quote", run: toggleQuote, format: "quote" },
+  bold: adaptedCommand("Bold", "bold", (state) => toggleEmphasis(state, true)),
+  italic: adaptedCommand("Italic", "italic", (state) => toggleEmphasis(state, false)),
+  h1: headingCommand(1),
+  h2: headingCommand(2),
+  h3: headingCommand(3),
+  h4: headingCommand(4),
+  h5: headingCommand(5),
+  h6: headingCommand(6),
+  bulletList: adaptedCommand("Bulleted list", "bullet-list", (state) => toggleLines(state, "bullet")),
+  orderedList: adaptedCommand("Numbered list", "numbered-list", (state) => toggleLines(state, "ordered")),
+  blockquote: adaptedCommand("Block quote", "quote", (state) => toggleLines(state, "quote")),
   code: { label: "Inline code", edit: inlineCode, active: inlineCodeRange },
   codeBlock: { label: "Code block", edit: fencedCode, active: fencedCodeRange },
   link: { label: "Insert link", dialog: true },
   image: { label: "Insert image", dialog: true },
-  undo: { label: "Undo", history: true },
-  redo: { label: "Redo", history: true },
+  undo: { label: "Undo" },
+  redo: { label: "Redo" },
 };
+
+function adaptedCommand(label, format, edit) {
+  // Keep the upstream final selection direction.
+  return { label, format, edit: (state) => ({ ...edit(state), selectDirection: "none" }) };
+}
 
 export function activeCommands(textarea) {
   const formats = getActiveFormats(textarea);
@@ -47,14 +54,18 @@ function headingPrefix({ value, selectionStart }) {
   return /^(#{1,6})(?:[ \t]+|$)/.exec(line);
 }
 
-export function heading(textarea, replace, level) {
-  const { value, selectionStart, selectionEnd, selectionDirection } = textarea;
+function headingCommand(level) {
+  return { label: `Heading ${level}`, level, edit: (state) => heading(state, level) };
+}
+
+function heading(textarea, level) {
+  const { value, selectionStart, selectionEnd } = textarea;
   const start = lineStart(value, selectionStart);
   const prefix = headingPrefix(textarea);
   const end = start + (prefix?.[0].length ?? 0);
   const marker = prefix?.[1].length === level ? "" : `${"#".repeat(level)} `;
   const shift = (offset) => Math.max(offset - end, 0) + start + marker.length;
-  return replace(marker, start, end, shift(selectionStart), shift(selectionEnd), selectionDirection);
+  return { text: marker, start, end, selectStart: shift(selectionStart), selectEnd: shift(selectionEnd) };
 }
 
 function inlineCodeRange({ value, selectionStart, selectionEnd }) {
@@ -87,8 +98,8 @@ function backtickLength(text, minimum) {
   return Math.max(minimum, longest + 1);
 }
 
-function inlineCode(textarea, replace) {
-  const { selectionStart: start, selectionEnd: end, selectionDirection, value } = textarea;
+function inlineCode(textarea) {
+  const { selectionStart: start, selectionEnd: end, value } = textarea;
   const range = inlineCodeRange(textarea);
   if (range) {
     const pad = /^ (?! +$).* $/s.test(range.content) ? 1 : 0;
@@ -96,14 +107,14 @@ function inlineCode(textarea, replace) {
     const markerLength = (range.to - range.from - range.content.length) / 2;
     const shift = (offset) => range.from + Math.max(0,
       Math.min(content.length, offset - range.from - markerLength - pad));
-    return replace(content, range.from, range.to, shift(start), shift(end), selectionDirection);
+    return { text: content, start: range.from, end: range.to, selectStart: shift(start), selectEnd: shift(end) };
   }
   const text = value.slice(start, end);
-  if (/\n[ \t]*\n/.test(text)) return false;
+  if (/\n[ \t]*\n/.test(text)) return;
   const ticks = "`".repeat(backtickLength(text, 1));
   const pad = /^`|`$|^ (?! +$).* $/s.test(text) ? " " : "";
   const innerStart = start + ticks.length + pad.length;
-  return replace(`${ticks}${pad}${text}${pad}${ticks}`, start, end, innerStart, innerStart + text.length, selectionDirection);
+  return { text: `${ticks}${pad}${text}${pad}${ticks}`, start, end, selectStart: innerStart, selectEnd: innerStart + text.length };
 }
 
 function fencedCodeRange({ value, selectionStart, selectionEnd }) {
@@ -124,13 +135,13 @@ function fencedCodeRange({ value, selectionStart, selectionEnd }) {
   }
 }
 
-function fencedCode(textarea, replace) {
-  const { selectionStart, selectionEnd, selectionDirection, value } = textarea;
+function fencedCode(textarea) {
+  const { selectionStart, selectionEnd, value } = textarea;
   const range = fencedCodeRange(textarea);
   if (range) {
     const content = value.slice(range.start, range.end);
     const shift = (offset) => offset - range.start + range.from;
-    return replace(content, range.from, range.to, shift(selectionStart), shift(selectionEnd), selectionDirection);
+    return { text: content, start: range.from, end: range.to, selectStart: shift(selectionStart), selectEnd: shift(selectionEnd) };
   }
   const start = lineStart(value, selectionStart);
   const last = selectionEnd > start && value[selectionEnd - 1] === "\n" ? selectionEnd - 1 : selectionEnd;
@@ -138,7 +149,7 @@ function fencedCode(textarea, replace) {
   const text = value.slice(start, end);
   const fence = "`".repeat(backtickLength(text, 3));
   const shift = (offset) => Math.min(offset, end) + fence.length + 1;
-  return replace(`${fence}\n${text}\n${fence}`, start, end, shift(selectionStart), shift(selectionEnd), selectionDirection);
+  return { text: `${fence}\n${text}\n${fence}`, start, end, selectStart: shift(selectionStart), selectEnd: shift(selectionEnd) };
 }
 
 export function destination(url, image) {

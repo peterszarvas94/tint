@@ -54,11 +54,14 @@ embeds belongs to the surrounding application.
 
 ## Development
 
-Run `npm ci`, `npm run build`, and `npm run check`. The lockfile pins
-`markdown-actions` 1.3.0 and esbuild. The generated `tint-editor.js` includes the
-upstream MIT notice. Native undo uses the browser's editing commands; a
-browser that cannot apply them can still insert text, but does not get native
-undo for that fallback insertion.
+Run `npm ci`, `npm run build`, and `npm run check`. Formatting rules in
+`src/commands.js` describe a text replacement and selection; the editor applies
+them to the textarea. The bold, italic, list, and quote rules are adapted from
+[`markdown-actions` 1.3.0](src/vendor/markdown-actions/README.md). The generated
+`tint-editor.js` includes the upstream MIT notice. Tint uses the textarea's
+`setRangeText()` for scripted edits and keeps one undo history for typing, paste,
+and formatting. Use the toolbar or Ctrl/⌘+Z, Ctrl/⌘+Shift+Z, or Ctrl+Y.
+Replacing the value from JavaScript or resetting the form starts a new history.
 
 Run `go run ./cmd/site` from the repository root for the website. It serves
 the docs, framework-free examples, and live Datastar, htmx, Alpine.js, and

@@ -1,5 +1,6 @@
 import { icon, styles } from "./appearance.js";
-import { activeCommands, commands, destination, heading, resourceMarkup } from "./commands.js";
+import { activeCommands, commands, destination, resourceMarkup } from "./commands.js";
+import { EditHistory } from "./history.js";
 
 const defaultToolbar = "bold italic | h1 h2 h3 | bulletList orderedList blockquote | code codeBlock | link image | undo redo";
 const nativeFocusgroup = "focusGroup" in HTMLElement.prototype;
@@ -7,6 +8,8 @@ const aliases = new Map([
   ["quote", "blockquote"],
   ["makeLink", "link"],
 ]);
+const historyCommands = new Map([["historyUndo", "undo"], ["historyRedo", "redo"]]);
+const groupedInputs = new Set(["insertText", "deleteContentBackward", "deleteContentForward"]);
 
 const template = document.createElement("template");
 template.innerHTML = `
@@ -45,7 +48,10 @@ export class TintEditor extends HTMLElement {
   #pending;
   #dirty = false;
   #formDisabled = false;
-  #observed = "";
+  #history = new EditHistory();
+  #observed;
+  #pendingInput;
+  #composition;
   #committed = "";
   #buttons = [];
 
@@ -58,17 +64,18 @@ export class TintEditor extends HTMLElement {
     this.#dialog = this.#root.querySelector("dialog");
     this.#url = this.#dialog.querySelector('[name="url"]');
     this.#label = this.#dialog.querySelector('[name="label"]');
+    this.#observed = this.#snapshot();
 
-    this.#textarea.addEventListener("input", (event) => {
-      const changed = this.value !== this.#observed;
-      this.#dirty = true;
-      this.#syncForm();
-      this.#syncPressed();
-      // markdown-actions emits a non-composed event on its fallback path.
-      if (changed && !event.composed) this.#emitInput("insertReplacementText");
+    this.#textarea.addEventListener("beforeinput", (event) => this.#beforeInput(event));
+    this.#textarea.addEventListener("input", (event) => this.#onInput(event));
+    this.#textarea.addEventListener("compositionstart", () => {
+      this.#composition = { active: true };
     });
-    this.#textarea.addEventListener("select", () => this.#syncPressed());
-    this.#textarea.addEventListener("selectionchange", () => this.#syncPressed());
+    this.#textarea.addEventListener("compositionend", () => {
+      if (this.#composition) this.#composition.active = false;
+    });
+    this.#textarea.addEventListener("select", () => this.#selectionChanged());
+    this.#textarea.addEventListener("selectionchange", () => this.#selectionChanged());
     this.#textarea.addEventListener("keydown", (event) => this.#shortcut(event));
     this.#root.addEventListener("focusout", ({ relatedTarget }) => {
       if (relatedTarget && this.#root.contains(relatedTarget)) return;
@@ -173,6 +180,7 @@ export class TintEditor extends HTMLElement {
 
   formResetCallback() {
     this.#dirty = false;
+    this.#clearHistory();
     this.#load(this.defaultValue);
     this.#committed = this.value;
     this.#closeDialog();
@@ -208,7 +216,7 @@ export class TintEditor extends HTMLElement {
   get selectionDirection() { return this.#textarea.selectionDirection; }
   setSelectionRange(start, end, direction) {
     this.#textarea.setSelectionRange(start, end, direction);
-    this.#syncPressed();
+    this.#selectionChanged();
   }
   getSelectedText() { return this.value.slice(this.selectionStart, this.selectionEnd); }
   isActive(name, { level } = {}) {
@@ -234,14 +242,9 @@ export class TintEditor extends HTMLElement {
       return this.#insertResource(name, arg, this.getSelectedText());
     }
 
-    const before = this.value;
-    this.focus({ preventScroll: true });
-    if (command.run) command.run(this.#textarea);
-    else if (command.level) heading(this.#textarea, this.#replace, command.level);
-    else if (command.edit) command.edit(this.#textarea, this.#replace);
-    else this.ownerDocument.execCommand(name);
-    this.#notifyEdit(command.history ? (name === "undo" ? "historyUndo" : "historyRedo") : "insertReplacementText");
-    return this.value !== before;
+    if (!command.edit) return this.#restoreHistory(name);
+    const edit = command.edit(this.#snapshot());
+    return edit ? this.#replace(edit.text, edit) : false;
   }
 
   get #canEdit() {
@@ -251,6 +254,7 @@ export class TintEditor extends HTMLElement {
   #load(value) {
     const text = String(value ?? "").replace(/\r\n?/g, "\n");
     if (this.value === text) return;
+    this.#clearHistory();
     this.#textarea.value = text;
     this.#committed = this.value;
     this.#syncForm();
@@ -259,7 +263,7 @@ export class TintEditor extends HTMLElement {
   }
 
   #syncForm() {
-    this.#observed = this.value;
+    this.#observed = this.#snapshot();
     this.#internals.setFormValue(this.value);
     const { validity, validationMessage } = this.#textarea;
     if (validity.valueMissing) {
@@ -361,8 +365,13 @@ export class TintEditor extends HTMLElement {
   }
 
   #shortcut(event) {
-    if (!this.#canEdit || event.isComposing || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
-    const name = { b: "bold", i: "italic", k: "link" }[event.key.toLowerCase()];
+    if (event.defaultPrevented || !this.#canEdit || this.#dialog.open || event.isComposing
+      || this.#composition?.active || !(event.metaKey || event.ctrlKey) || event.altKey) return;
+    const key = event.key.toLowerCase();
+    let name;
+    if (key === "z") name = event.shiftKey ? "redo" : "undo";
+    else if (key === "y" && event.ctrlKey && !event.metaKey && !event.shiftKey) name = "redo";
+    else if (!event.shiftKey) name = { b: "bold", i: "italic", k: "link" }[key];
     if (!name) return;
     event.preventDefault();
     this.exec(name);
@@ -396,7 +405,7 @@ export class TintEditor extends HTMLElement {
     }
     const markup = resourceMarkup(safeDestination, this.#label.value || (image ? "" : url), image);
     this.#closeDialog();
-    this.#replace(markup, pending.start, pending.end, undefined, undefined, pending.direction);
+    this.#replace(markup, pending);
   }
 
   #closeDialog() {
@@ -411,33 +420,110 @@ export class TintEditor extends HTMLElement {
     return this.#replace(resourceMarkup(safeDestination, label || (image ? "" : String(url).trim()), image));
   }
 
-  #replace = (text, start = this.selectionStart, end = this.selectionEnd,
-    selectStart, selectEnd, direction = this.selectionDirection) => {
-    const before = this.value;
+  #replace(text, {
+    start = this.selectionStart,
+    end = this.selectionEnd,
+    direction = this.selectionDirection,
+    selectStart,
+    selectEnd,
+    selectDirection = direction,
+  } = {}) {
+    const before = this.#snapshot();
     text = text.replace(/\r\n?/g, "\n");
     this.focus({ preventScroll: true });
-    this.#textarea.setSelectionRange(start, end, direction);
-    if (text !== before.slice(start, end)) {
-      // setRangeText alone drops the native undo transaction. Use it only when
-      // the browser's editing command does not apply the replacement.
-      this.ownerDocument.execCommand(text ? "insertText" : "delete", false, text);
-      if (this.value === before) this.#textarea.setRangeText(text, start, end, "end");
+    if (text !== before.value.slice(start, end)) this.#textarea.setRangeText(text, start, end, "end");
+    this.#textarea.setSelectionRange(selectStart ?? start + text.length, selectEnd ?? start + text.length, selectDirection);
+    const after = this.#snapshot();
+    this.#pendingInput = this.#composition = undefined;
+    if (before.value === after.value) {
+      this.#selectionChanged();
+      return false;
     }
-    this.setSelectionRange(selectStart ?? start + text.length, selectEnd ?? start + text.length, direction);
-    this.#notifyEdit("insertReplacementText");
-    return this.value !== before;
-  };
+    this.#history.record(before, after);
+    this.#notifyEdit("insertReplacementText", text);
+    return true;
+  }
 
-  #notifyEdit(inputType) {
-    if (this.value === this.#observed) return;
+  #snapshot() {
+    const { value, selectionStart, selectionEnd, selectionDirection } = this.#textarea;
+    return { value, selectionStart, selectionEnd, selectionDirection };
+  }
+
+  #selectionChanged() {
+    if (this.value === this.#observed.value) this.#observed = this.#snapshot();
+    this.#syncPressed();
+  }
+
+  #clearHistory() {
+    this.#history.clear();
+    this.#pendingInput = this.#composition = undefined;
+  }
+
+  #beforeInput(event) {
+    const command = historyCommands.get(event.inputType);
+    if (command && event.cancelable && !event.defaultPrevented) {
+      event.preventDefault();
+      this.#pendingInput = undefined;
+      this.exec(command);
+      return;
+    }
+    this.#pendingInput = this.#snapshot();
+  }
+
+  #onInput(event) {
+    const before = this.#pendingInput ?? this.#observed;
+    this.#pendingInput = undefined;
+    const { inputType, isComposing, timeStamp, composed } = event;
+    const historyCommand = historyCommands.get(inputType);
+    if (historyCommand) {
+      // Some browser-driven history actions can't be canceled in beforeinput.
+      event.stopPropagation();
+      this.#writeSnapshot(before);
+      this.exec(historyCommand);
+      return;
+    }
+
+    const after = this.#snapshot();
+    const composition = this.#composition;
+    const composing = composition && (composition.active || isComposing || /Composition/.test(inputType));
+    let group;
+    if (composing) {
+      group = composition;
+    } else {
+      this.#composition = undefined;
+      if (before.selectionStart === before.selectionEnd && groupedInputs.has(inputType)) group = inputType;
+    }
+    this.#history.record(before, after, group, timeStamp);
     this.#dirty = true;
     this.#syncForm();
     this.#syncPressed();
-    this.#emitInput(inputType);
+    if (!composed && before.value !== after.value) this.#emitInput(inputType || "insertReplacementText", event.data);
   }
 
-  #emitInput(inputType) {
-    this.dispatchEvent(new InputEvent("input", { bubbles: true, composed: true, inputType }));
+  #writeSnapshot({ value, selectionStart, selectionEnd, selectionDirection }) {
+    this.#textarea.value = value;
+    this.#textarea.setSelectionRange(selectionStart, selectionEnd, selectionDirection);
+  }
+
+  #restoreHistory(name) {
+    const state = this.#history[name]();
+    if (!state) return false;
+    this.#pendingInput = this.#composition = undefined;
+    this.focus({ preventScroll: true });
+    this.#writeSnapshot(state);
+    this.#notifyEdit(name === "undo" ? "historyUndo" : "historyRedo");
+    return true;
+  }
+
+  #notifyEdit(inputType, data) {
+    this.#dirty = true;
+    this.#syncForm();
+    this.#syncPressed();
+    this.#emitInput(inputType, data);
+  }
+
+  #emitInput(inputType, data = null) {
+    this.dispatchEvent(new InputEvent("input", { bubbles: true, composed: true, inputType, data }));
   }
 }
 
