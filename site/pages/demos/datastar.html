@@ -1,6 +1,6 @@
-<div data-signals="{body: '# Datastar\n\nEdit this Markdown, then save.'}">
+<div data-signals="{body: '# Datastar\n\nGo renders **Markdown** when you save.'}">
   <label class="editor-label" for="draft">Markdown</label>
-  <tint-editor id="draft" rows="6" data-bind:body data-ignore-morph></tint-editor>
+  <tint-editor id="draft" rows="6" mobile-fullscreen data-bind:body data-ignore-morph></tint-editor>
   <div class="row">
     <button type="button" data-on:click="@post('/api/datastar/save')">Save</button>
     <span class="hint" data-text="$body.length + ' characters'"></span>

@@ -43,6 +43,9 @@ JavaScript. When setting defaults in HTML, escape attribute content as usual.
   `insertText(text)`, and `isActive(name, { level }?)` support external controls.
   Active formatting is inferred from Markdown near the selection.
 
+Add `mobile-fullscreen` (or set `editor.mobileFullscreen = true`) for a Markdown
+preview and full-screen editing on touch screens narrower than 640 px.
+
 Style with `--te-accent`, `--te-accent-text`, `--te-border`, `--te-surface`,
 `--te-toolbar`, `--te-radius`, `--te-padding`, or `--te-font`, or with
 `::part(frame)`, `::part(toolbar)`, `::part(textarea)` and `::part(dialog)`.
@@ -70,8 +73,8 @@ Replacing the value from JavaScript or resetting the form starts a new history.
 
 Run `go run ./cmd/site` from the repository root for the website. It serves
 the docs, framework-free examples, and live Datastar, htmx, Alpine.js, and
-plain HTML demos. The Go handlers return Markdown as escaped text. The installed
-editor does not need the Go server.
+plain HTML demos. The Datastar and htmx demos render submitted Markdown on the
+Go server with Goldmark. The installed editor does not need the Go server.
 
 ### Shared website design
 

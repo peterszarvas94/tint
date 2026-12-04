@@ -1,6 +1,6 @@
 {
   "name": "tint-editor",
-  "version": "0.2.0",
+  "version": "0.1.1",
   "description": "A form-associated CommonMark editor for HTML forms, shipped as one browser module.",
   "repository": {
     "type": "git",
@@ -14,7 +14,10 @@
       "default": "./tint-editor.js"
     }
   },
-  "files": ["tint-editor.js", "tint-editor.d.ts"],
+  "files": [
+    "tint-editor.js",
+    "tint-editor.d.ts"
+  ],
   "scripts": {
     "build": "npm run typecheck && node scripts/build.js",
     "check": "npm run typecheck && node scripts/build.js --check",

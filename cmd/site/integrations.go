@@ -2,12 +2,13 @@ package main
 
 import (
 	_ "embed"
-	"html"
+	"io"
 	"log"
 	"net/http"
 	"strings"
 
 	"github.com/starfederation/datastar-go/datastar"
+	"github.com/yuin/goldmark"
 )
 
 //go:embed integrations.go
@@ -33,8 +34,14 @@ func saveDatastar(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	result, err := markdownResult(signals.Body)
+	if err != nil {
+		http.Error(w, "Could not render Markdown", http.StatusInternalServerError)
+		return
+	}
+
 	sse := datastar.NewSSE(w, r)
-	if err := sse.PatchElements(`<div id="datastar-output" class="result" role="status">` + markdownResult(signals.Body) + `</div>`); err != nil {
+	if err := sse.PatchElements(`<div id="datastar-output" class="result" role="status">` + result + `</div>`); err != nil {
 		log.Printf("patch Markdown: %v", err)
 	}
 }
@@ -48,15 +55,27 @@ func saveHtmx(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Invalid form", http.StatusBadRequest)
 		return
 	}
+	result, err := markdownResult(r.PostForm.Get("body"))
+	if err != nil {
+		http.Error(w, "Could not render Markdown", http.StatusInternalServerError)
+		return
+	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	_, _ = w.Write([]byte(markdownResult(r.PostForm.Get("body"))))
+	_, _ = io.WriteString(w, result)
 }
 
 // endregion
 
 // region result
-func markdownResult(markdown string) string {
-	return `<p>Markdown received.</p><pre class="output"><code>` + html.EscapeString(markdown) + `</code></pre>`
+// Goldmark's default HTML renderer omits raw HTML and unsafe link destinations.
+var markdownRenderer = goldmark.New()
+
+func markdownResult(markdown string) (string, error) {
+	var rendered strings.Builder
+	if err := markdownRenderer.Convert([]byte(markdown), &rendered); err != nil {
+		return "", err
+	}
+	return rendered.String(), nil
 }
 
 // endregion

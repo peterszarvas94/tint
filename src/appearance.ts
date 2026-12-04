@@ -118,6 +118,92 @@ export const styles = `
     color: ButtonText;
   }
   .dialog-actions button[value="insert"] { background: var(--_accent); color: var(--te-accent-text, Canvas); }
+  .mobile-preview:not([hidden]) {
+    position: relative;
+    display: grid;
+    gap: .5rem;
+    padding: var(--te-padding, .9rem);
+    border: 1px solid var(--_border);
+    border-radius: var(--te-radius, .65rem);
+    background: var(--_surface);
+  }
+  .mobile-preview:has(.mobile-edit:focus-visible) {
+    outline: 2px solid var(--_accent);
+    outline-offset: 2px;
+  }
+  .preview-text {
+    margin: 0;
+    max-block-size: 12rem;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+    font: var(--te-font, 1rem/1.6 ui-monospace, SFMono-Regular, Consolas, monospace);
+  }
+  .mobile-button {
+    min-block-size: 2.75rem;
+    padding-inline: .85rem;
+    border: 1px solid var(--_border);
+    background: var(--_toolbar);
+    color: var(--_accent);
+  }
+  .mobile-edit { justify-self: end; }
+  .mobile-edit:not(:disabled)::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+  .fullscreen {
+    position: fixed;
+    inset: 0 auto auto 0;
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0 0 env(safe-area-inset-bottom, 0px);
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    overflow: hidden;
+  }
+  .fullscreen[open] { display: flex; flex-direction: column; }
+  .fullscreen::backdrop { background: var(--_surface); }
+  .fullscreen-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    padding-block: max(.35rem, env(safe-area-inset-top, 0px)) .35rem;
+    padding-inline: max(.75rem, env(safe-area-inset-left, 0px)) max(.75rem, env(safe-area-inset-right, 0px));
+    border-block-end: 1px solid var(--_border);
+  }
+  .fullscreen-header h1 { margin: 0; font-size: 1rem; overflow-wrap: anywhere; }
+  .fullscreen-header form { margin: 0; }
+  .fullscreen .frame {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-block-size: 0;
+    border: 0;
+    border-radius: 0;
+  }
+  .fullscreen textarea {
+    flex: 1;
+    min-block-size: 0;
+    resize: none;
+    overscroll-behavior: contain;
+  }
+  .fullscreen .toolbar {
+    flex: none;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior: contain;
+    border-block-start: 1px solid var(--_border);
+    border-block-end: 0;
+    padding-inline: max(.35rem, env(safe-area-inset-left, 0px)) max(.35rem, env(safe-area-inset-right, 0px));
+  }
+  .fullscreen .group { flex: none; flex-wrap: nowrap; }
   @media (pointer: coarse) {
     .toolbar button, .dialog-actions button, dialog input { min-block-size: 3rem; }
     .toolbar button { min-inline-size: 3rem; }

@@ -63,6 +63,8 @@ export declare class TintEditor extends HTMLElement {
   set placeholder(value: string);
   get rows(): number;
   set rows(value: number);
+  get mobileFullscreen(): boolean;
+  set mobileFullscreen(value: boolean);
   get form(): HTMLFormElement | null;
   get labels(): NodeListOf<HTMLLabelElement>;
   get validity(): ValidityState;

@@ -26,7 +26,7 @@
   <table>
     <thead><tr><th scope="col">File</th><th scope="col">Size (gzip)</th><th scope="col">What</th></tr></thead>
     <tbody>
-      <tr><td><a href="/tint-editor.js"><code>tint-editor.js</code></a></td><td>~10 kB</td><td>ES module with the element, CSS, and editing engine.</td></tr>
+      <tr><td><a href="/tint-editor.js"><code>tint-editor.js</code></a></td><td>~11 kB</td><td>ES module with the element, CSS, and editing engine.</td></tr>
     </tbody>
   </table>
 </div>
@@ -34,7 +34,7 @@
 
 <h2 id="script-tag">Script tag</h2>
 <p>Add a module script to your page:</p>
-{{template "code" `<script type="module" src="https://cdn.jsdelivr.net/npm/tint-editor@0.2.0/tint-editor.js"></script>`}}
+{{template "code" `<script type="module" src="https://cdn.jsdelivr.net/npm/tint-editor@0.1.1/tint-editor.js"></script>`}}
 <p>Then add the element in the body:</p>
 {{template "code" `<label for="notes">Notes</label>
 <tint-editor id="notes" name="body"></tint-editor>`}}
@@ -49,13 +49,13 @@
 
 <h3 id="cdn">Versions and unpkg</h3>
 <p>Pin the version to keep the same build. The module is also available on unpkg:</p>
-{{template "code" `<script type="module" src="https://unpkg.com/tint-editor@0.2.0/tint-editor.js"></script>`}}
+{{template "code" `<script type="module" src="https://unpkg.com/tint-editor@0.1.1/tint-editor.js"></script>`}}
 
 <h2 id="import-map">ES module with an import map</h2>
 {{template "code" `<script type="importmap">
   {
     "imports": {
-      "tint-editor": "https://cdn.jsdelivr.net/npm/tint-editor@0.2.0/tint-editor.js"
+      "tint-editor": "https://cdn.jsdelivr.net/npm/tint-editor@0.1.1/tint-editor.js"
     }
   }
 </script>
@@ -65,7 +65,7 @@
 <div class="callout">Place the import map before any module that imports Tint.</div>
 
 <h2 id="self-host">Self-hosting the file</h2>
-{{template "code" `curl -LO https://cdn.jsdelivr.net/npm/tint-editor@0.2.0/tint-editor.js`}}
+{{template "code" `curl -LO https://cdn.jsdelivr.net/npm/tint-editor@0.1.1/tint-editor.js`}}
 <p>Serve the file with your site and use its URL in the script tag or import map.</p>
 
 <h2 id="npm">npm and bundlers</h2>
@@ -156,6 +156,13 @@ editor.toolbar = null; // Restore the default`}}
 <p><kbd>Ctrl</kbd> + <kbd>Y</kbd> also redoes an edit. Use the arrow keys to move between toolbar buttons and <kbd>Esc</kbd> to dismiss a URL dialog.</p>
 {{end}}
 
+{{define "doc/mobile"}}
+<p>Add <code>mobile-fullscreen</code> to show a plain-text preview on touch screens narrower than 640 px. Tap <strong>Edit</strong> to open the editor full screen and <strong>Done</strong> to return to the preview.</p>
+{{template "code" `<tint-editor name="body" mobile-fullscreen></tint-editor>`}}
+<p>The dialog uses the same textarea, so the selection, undo history, and form value carry over. The toolbar stays at the bottom, above the keyboard. Desktop editing stays inline.</p>
+<p>Set <code>editor.mobileFullscreen</code> to enable or disable this behavior in JavaScript. <a href="/sample">Try it on a phone.</a></p>
+{{end}}
+
 {{define "doc/styling"}}
 <p>Tint follows the page’s color scheme. Set CSS custom properties on an individual editor or on a shared selector.</p>
 {{template "code" `tint-editor {
@@ -212,6 +219,7 @@ editor.toolbar = null; // Restore the default`}}
       <tr id="attr-toolbar"><th scope="row"><code>toolbar</code></th><td>Command names separated by spaces, with <code>|</code> between groups. Set to <code>none</code> to hide the toolbar.</td></tr>
       <tr id="attr-rows"><th scope="row"><code>rows</code></th><td>Initial textarea height in lines. <span class="ref-meta">Default: 9</span></td></tr>
       <tr id="attr-placeholder"><th scope="row"><code>placeholder</code></th><td>Hint displayed when the textarea is empty.</td></tr>
+      <tr id="attr-mobile-fullscreen"><th scope="row"><code>mobile-fullscreen</code></th><td>Show a preview and open the editor full screen on narrow touchscreens. See <a href="/docs/mobile">Mobile editing</a>.</td></tr>
     </tbody>
   </table>
 </div>
@@ -226,6 +234,7 @@ editor.toolbar = null; // Restore the default`}}
     <tbody>
       <tr><th scope="row"><code>value</code>, <code>defaultValue</code></th><td>Current Markdown and reset value, respectively.</td></tr>
       <tr><th scope="row"><code>toolbar</code></th><td>Reads the current commands and separators. Assign a string, array, or <code>null</code>.</td></tr>
+      <tr><th scope="row"><code>mobileFullscreen</code></th><td>Reflects the <code>mobile-fullscreen</code> attribute.</td></tr>
       <tr><th scope="row"><code>selectionStart</code>, <code>selectionEnd</code>, <code>selectionDirection</code></th><td>Read selection offsets and direction from the textarea.</td></tr>
       <tr><th scope="row"><code>name</code>, <code>readOnly</code>, <code>required</code>, <code>disabled</code>, <code>placeholder</code>, <code>rows</code></th><td>Reflected field settings.</td></tr>
       <tr><th scope="row"><code>form</code>, <code>labels</code>, <code>validity</code>, <code>validationMessage</code>, <code>willValidate</code></th><td>Native form association and validation state.</td></tr>

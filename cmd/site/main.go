@@ -23,6 +23,7 @@ var guide = []page{
 	{Slug: "forms", Title: "Forms & validation", Group: "Features"},
 	{Slug: "toolbar", Title: "Toolbar", Group: "Features"},
 	{Slug: "shortcuts", Title: "Keyboard shortcuts", Group: "Features"},
+	{Slug: "mobile", Title: "Mobile editing", Group: "Features"},
 	{Slug: "styling", Title: "Styling & themes", Group: "Features"},
 	{Slug: "events", Title: "Events", Group: "Features"},
 	{Slug: "integrations", Title: "Framework integrations", Group: "Integration"},
@@ -46,6 +47,7 @@ var referenceSections = map[string][]navItem{
 		{Title: "toolbar", Href: "#attr-toolbar"},
 		{Title: "rows", Href: "#attr-rows"},
 		{Title: "placeholder", Href: "#attr-placeholder"},
+		{Title: "mobile-fullscreen", Href: "#attr-mobile-fullscreen"},
 	},
 	"api": {
 		{Title: "Editor properties", Href: "#properties"},

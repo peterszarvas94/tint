@@ -12,6 +12,7 @@ type HistoryCommand = "undo" | "redo";
 type PendingResource = { name: ResourceCommand; start: number; end: number; direction: SelectionDirection };
 
 const defaultToolbar = "bold italic | h1 h2 h3 | bulletList orderedList blockquote | code codeBlock | link image | undo redo";
+const mobileWidth = "(width < 640px)";
 const nativeFocusgroup = "focusGroup" in HTMLElement.prototype;
 const aliases = new Map<string, TintCommand>([
   ["quote", "blockquote"],
@@ -28,11 +29,22 @@ function isCommand(name: string | undefined): name is TintCommand {
 const template = document.createElement("template");
 template.innerHTML = `
   <style>${styles}</style>
+  <div class="mobile-preview" part="mobile-preview" hidden>
+    <pre class="preview-text"></pre>
+    <button class="mobile-button mobile-edit" type="button" aria-haspopup="dialog"
+      aria-controls="fullscreen">Edit</button>
+  </div>
   <div class="frame" part="frame">
     <div class="toolbar" part="toolbar" role="toolbar" aria-label="Formatting"
       aria-controls="source" focusgroup="toolbar wrap"></div>
     <textarea id="source" part="textarea" rows="9"></textarea>
   </div>
+  <dialog class="fullscreen" id="fullscreen" part="fullscreen" aria-labelledby="fullscreen-title">
+    <header class="fullscreen-header">
+      <h1 id="fullscreen-title">Markdown</h1>
+      <form method="dialog"><button class="mobile-button" type="submit">Done</button></form>
+    </header>
+  </dialog>
   <dialog part="dialog" aria-labelledby="resource-title">
     <form method="dialog">
       <h1 id="resource-title"></h1>
@@ -50,12 +62,20 @@ template.innerHTML = `
 export class TintEditor extends HTMLElement {
   static formAssociated = true;
   static observedAttributes = ["value", "required", "readonly", "disabled", "placeholder",
-    "rows", "toolbar", "aria-label", "aria-labelledby", "aria-describedby"];
+    "rows", "toolbar", "mobile-fullscreen", "aria-label", "aria-labelledby", "aria-describedby"];
 
   #internals = this.attachInternals();
   #root = this.attachShadow({ mode: "open", delegatesFocus: true });
   #textarea: HTMLTextAreaElement;
+  #frame: HTMLDivElement;
   #toolbar: HTMLDivElement;
+  #preview: HTMLDivElement;
+  #previewText: HTMLPreElement;
+  #edit: HTMLButtonElement;
+  #fullscreen: HTMLDialogElement;
+  #mobileQuery?: MediaQueryList;
+  #viewport?: VisualViewport;
+  #movingFullscreen = false;
   #dialog: HTMLDialogElement;
   #url: HTMLInputElement;
   #label: HTMLInputElement;
@@ -75,8 +95,13 @@ export class TintEditor extends HTMLElement {
     this.#internals.role = "group";
     // These controls are supplied by the static shadow template above.
     this.#textarea = this.#root.querySelector("textarea")!;
+    this.#frame = this.#root.querySelector<HTMLDivElement>(".frame")!;
     this.#toolbar = this.#root.querySelector<HTMLDivElement>(".toolbar")!;
-    this.#dialog = this.#root.querySelector("dialog")!;
+    this.#preview = this.#root.querySelector<HTMLDivElement>(".mobile-preview")!;
+    this.#previewText = this.#preview.querySelector("pre")!;
+    this.#edit = this.#preview.querySelector("button")!;
+    this.#fullscreen = this.#root.querySelector<HTMLDialogElement>(".fullscreen")!;
+    this.#dialog = this.#root.querySelector<HTMLDialogElement>('[part="dialog"]')!;
     this.#url = this.#dialog.querySelector<HTMLInputElement>('[name="url"]')!;
     this.#label = this.#dialog.querySelector<HTMLInputElement>('[name="label"]')!;
     this.#observed = this.#snapshot();
@@ -94,15 +119,18 @@ export class TintEditor extends HTMLElement {
     this.#textarea.addEventListener("keydown", (event) => this.#shortcut(event));
     this.#root.addEventListener("focusout", (event) => {
       const { relatedTarget } = event as FocusEvent;
+      if (this.#movingFullscreen || (this.#fullscreen.open && !relatedTarget)) return;
       if (relatedTarget instanceof Node && this.#root.contains(relatedTarget)) return;
-      if (this.value === this.#committed) return;
-      this.#committed = this.value;
-      this.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
+      this.#commitChange();
     });
     this.addEventListener("click", (event) => {
       // Label activation targets the host directly.
       if (event.composedPath()[0] === this) this.focus();
     });
+
+    this.#edit.addEventListener("click", () => this.#openFullscreen());
+    this.#fullscreen.addEventListener("close", () => this.#restoreFullscreen());
+    this.#fullscreen.querySelector("form")!.addEventListener("submit", (event) => event.stopPropagation());
 
     this.#toolbar.addEventListener("click", ({ target }) => {
       const name = (target as Element | null)?.closest("button")?.dataset.command;
@@ -128,7 +156,7 @@ export class TintEditor extends HTMLElement {
 
   connectedCallback() {
     // Preserve properties assigned by an embedder before the module loaded.
-    for (const name of ["name", "defaultValue", "value", "toolbar", "disabled", "readOnly", "required", "placeholder", "rows"]) {
+    for (const name of ["name", "defaultValue", "value", "toolbar", "disabled", "readOnly", "required", "placeholder", "rows", "mobileFullscreen"]) {
       if (!Object.hasOwn(this, name)) continue;
       const value: unknown = Reflect.get(this, name);
       Reflect.deleteProperty(this, name);
@@ -136,10 +164,16 @@ export class TintEditor extends HTMLElement {
     }
     this.#renderToolbar();
     this.#syncLabel();
+    this.#watchMobile();
     this.#syncEditable();
   }
 
-  disconnectedCallback() { this.#closeDialog(); }
+  disconnectedCallback() {
+    this.#mobileQuery?.removeEventListener("change", this.#syncMobile);
+    this.#mobileQuery = undefined;
+    this.#closeDialog();
+    this.#closeFullscreen();
+  }
 
   attributeChangedCallback(name: string, previous: string | null, next: string | null) {
     if (previous === next) return;
@@ -149,6 +183,9 @@ export class TintEditor extends HTMLElement {
         break;
       case "toolbar":
         if (this.isConnected) this.#renderToolbar();
+        break;
+      case "mobile-fullscreen":
+        if (this.isConnected) this.#watchMobile();
         break;
       case "aria-label":
       case "aria-labelledby":
@@ -160,6 +197,7 @@ export class TintEditor extends HTMLElement {
         if (next === null && name === "rows") this.#textarea.rows = 9;
         else if (next === null) this.#textarea.removeAttribute(name);
         else this.#textarea.setAttribute(name, next);
+        if (name === "placeholder") this.#syncPreview();
         break;
       default:
         this.#syncEditable();
@@ -185,6 +223,8 @@ export class TintEditor extends HTMLElement {
   set placeholder(value) { this.setAttribute("placeholder", value); }
   get rows() { return this.#textarea.rows; }
   set rows(value: number) { this.setAttribute("rows", String(value)); }
+  get mobileFullscreen() { return this.hasAttribute("mobile-fullscreen"); }
+  set mobileFullscreen(value: boolean) { this.toggleAttribute("mobile-fullscreen", value); }
 
   get form() { return this.#internals.form; }
   get labels(): NodeListOf<HTMLLabelElement> { return this.#internals.labels as NodeListOf<HTMLLabelElement>; }
@@ -226,7 +266,10 @@ export class TintEditor extends HTMLElement {
 
   getMarkdown() { return this.value; }
   setMarkdown(markdown: string | null | undefined) { this.value = markdown; }
-  focus(options?: FocusOptions) { this.#textarea.focus(options); }
+  focus(options?: FocusOptions) {
+    if (this.#frame.hidden) this.#openFullscreen(options);
+    else this.#textarea.focus(options);
+  }
   get selectionStart() { return this.#textarea.selectionStart; }
   get selectionEnd() { return this.#textarea.selectionEnd; }
   get selectionDirection(): SelectionDirection { return this.#textarea.selectionDirection; }
@@ -283,10 +326,12 @@ export class TintEditor extends HTMLElement {
     this.#internals.setFormValue(this.value);
     const { validity, validationMessage } = this.#textarea;
     if (validity.valueMissing) {
-      this.#internals.setValidity({ valueMissing: true }, validationMessage, this.#textarea);
+      const anchor = this.#frame.hidden && !this.#edit.disabled ? this.#edit : this.#textarea;
+      this.#internals.setValidity({ valueMissing: true }, validationMessage, anchor);
     } else {
       this.#internals.setValidity({});
     }
+    this.#syncPreview();
   }
 
   #syncEditable() {
@@ -298,8 +343,8 @@ export class TintEditor extends HTMLElement {
       if (this.readOnly) button.setAttribute("aria-disabled", "true");
       else button.removeAttribute("aria-disabled");
     }
-    this.#syncForm();
     if (!this.#canEdit) this.#closeDialog();
+    this.#syncMobile();
   }
 
   #syncLabel() {
@@ -313,9 +358,107 @@ export class TintEditor extends HTMLElement {
       this.#textarea.ariaLabelledByElements = labels.length ? labels : null;
       this.#textarea.ariaDescribedByElements = resolve("aria-describedby");
     }
-    this.#textarea.setAttribute("aria-label", labelled.length || !label
+    const accessibleName = labelled.length || !label
       ? labels.map((element) => element.textContent?.trim()).join(" ") || "Markdown"
-      : label);
+      : label;
+    this.#textarea.setAttribute("aria-label", accessibleName);
+    this.#fullscreen.querySelector("h1")!.textContent = accessibleName;
+    this.#edit.setAttribute("aria-label", `Edit: ${accessibleName}`);
+  }
+
+  #watchMobile() {
+    this.#mobileQuery?.removeEventListener("change", this.#syncMobile);
+    const view = this.ownerDocument.defaultView;
+    // A touch device can report a fine primary pointer when a mouse is attached.
+    const query = view?.navigator.maxTouchPoints ? mobileWidth : `${mobileWidth} and (pointer: coarse)`;
+    this.#mobileQuery = this.mobileFullscreen ? view?.matchMedia(query) : undefined;
+    this.#mobileQuery?.addEventListener("change", this.#syncMobile);
+    this.#syncMobile();
+  }
+
+  #syncMobile = () => {
+    const mobile = this.#mobileQuery?.matches ?? false;
+    const wasOpen = this.#fullscreen.open;
+    this.#preview.hidden = !mobile;
+    this.#edit.disabled = !this.#canEdit;
+    if (wasOpen && (!mobile || !this.#canEdit)) this.#closeFullscreen();
+    this.#frame.hidden = mobile && !this.#fullscreen.open;
+    this.#syncForm();
+    if (wasOpen && !mobile && this.#canEdit) this.#textarea.focus({ preventScroll: true });
+  };
+
+  #syncPreview() {
+    if (this.#preview.hidden || this.#fullscreen.open) return;
+    const text = this.value || this.placeholder || "No text yet";
+    if (this.#previewText.textContent !== text) this.#previewText.textContent = text;
+  }
+
+  #openFullscreen(options?: FocusOptions) {
+    if (!this.#mobileQuery?.matches || !this.#canEdit || this.#fullscreen.open || !this.#frame.hidden) return;
+    const { selectionStart, selectionEnd, selectionDirection } = this.#snapshot();
+    this.#movingFullscreen = true;
+    this.#frame.hidden = false;
+    // Move the existing controls before opening the dialog. Toolbar order then
+    // follows the visual order inside the dialog.
+    this.#frame.append(this.#toolbar);
+    this.#fullscreen.append(this.#frame);
+    this.#textarea.autofocus = true;
+    this.#fullscreen.showModal();
+    this.#textarea.autofocus = false;
+    if (!this.#fullscreen.open || !this.isConnected) {
+      this.#movingFullscreen = false;
+      return;
+    }
+    this.#viewport = this.ownerDocument.defaultView?.visualViewport ?? undefined;
+    this.#viewport?.addEventListener("resize", this.#positionFullscreen);
+    this.#viewport?.addEventListener("scroll", this.#positionFullscreen);
+    this.#positionFullscreen();
+    this.#textarea.focus(options);
+    this.setSelectionRange(selectionStart, selectionEnd, selectionDirection);
+    this.#movingFullscreen = false;
+    this.#syncForm();
+  }
+
+  #positionFullscreen = () => {
+    const viewport = this.#viewport;
+    if (!viewport) return;
+    Object.assign(this.#fullscreen.style, {
+      left: `${viewport.offsetLeft}px`,
+      top: `${viewport.offsetTop}px`,
+      width: `${viewport.width}px`,
+      height: `${viewport.height}px`,
+    });
+  };
+
+  #closeFullscreen() {
+    if (this.#fullscreen.open) {
+      this.#closeDialog();
+      this.#fullscreen.close();
+    }
+    this.#restoreFullscreen();
+  }
+
+  #restoreFullscreen() {
+    if (this.#fullscreen.open || this.#frame.parentElement !== this.#fullscreen) return;
+    this.#movingFullscreen = true;
+    const { selectionStart, selectionEnd, selectionDirection } = this.#snapshot();
+    this.#frame.hidden = this.#mobileQuery?.matches ?? false;
+    this.#frame.prepend(this.#toolbar);
+    this.#preview.after(this.#frame);
+    this.setSelectionRange(selectionStart, selectionEnd, selectionDirection);
+    this.#viewport?.removeEventListener("resize", this.#positionFullscreen);
+    this.#viewport?.removeEventListener("scroll", this.#positionFullscreen);
+    this.#viewport = undefined;
+    this.#fullscreen.removeAttribute("style");
+    this.#movingFullscreen = false;
+    this.#syncForm();
+    if (this.isConnected) this.#commitChange();
+  }
+
+  #commitChange() {
+    if (this.value === this.#committed) return;
+    this.#committed = this.value;
+    this.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
   }
 
   #renderToolbar() {
