@@ -90,6 +90,8 @@ for the homepage. Preserve syntax-token colors in code samples across products.
   Stack demos use the wider 60rem prose variant.
 - At widths of 860px and below, the sidebar becomes a drawer. Keep the same
   links and current-page state.
+- At widths below 360px, tighten only the shared header spacing so its links,
+  GitHub icon, and theme control remain usable without horizontal overflow.
 - Keep Guide, Reference, and Examples in the top navigation. List live stack
   demos with framework-free examples in the Examples sidebar.
 

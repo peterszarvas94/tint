@@ -12,6 +12,19 @@ tint-editor {
   --te-radius: 12px;
 }
 
+[data-rendered-markdown] {
+  overflow-wrap: anywhere;
+
+  & img {
+    max-inline-size: 100%;
+    block-size: auto;
+  }
+
+  & pre {
+    overflow-x: auto;
+  }
+}
+
 @supports not selector(:popover-open) {
   @media (max-width: 860px) {
     .sidebar-toggle {

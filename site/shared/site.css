@@ -195,6 +195,26 @@ p {
   }
 }
 
+@media (max-width: 359px) {
+  .site-nav {
+    gap: 3px;
+    padding-inline: 8px;
+  }
+
+  .nav-links {
+    gap: 0;
+  }
+
+  .nav-links a {
+    padding-inline: 3px;
+  }
+
+  .site-nav .icon-btn {
+    inline-size: 34px;
+    block-size: 34px;
+  }
+}
+
 /* ---- Footer ---- */
 
 .site-footer {

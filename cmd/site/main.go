@@ -272,6 +272,7 @@ func main() {
 	mux.HandleFunc("GET /docs/{slug}", docHandler(view))
 	mux.HandleFunc("GET /examples/{slug}", exampleHandler(view, false))
 	mux.HandleFunc("GET /demos/{slug}", exampleHandler(view, true))
+	mux.HandleFunc("POST /api/demos/render", renderDemoMarkdown)
 	mux.HandleFunc("POST /api/datastar/save", saveDatastar)
 	mux.HandleFunc("POST /api/htmx/save", saveHtmx)
 
