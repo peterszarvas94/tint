@@ -100,7 +100,8 @@ Go server with Goldmark. The installed editor does not need the Go server.
 ### Shared website design
 
 [DESIGN.md](DESIGN.md) documents the shared design. Vanilia owns that file and
-the shared stylesheet; Tint uses exact copies from the commit recorded in
+the shared stylesheet, website tabs script, and mobile popup positioning helper.
+Tint uses exact copies from the commit recorded in
 `site/shared/vanilia-revision`. Keep Tint's accent and editor settings in
 `site/tint.css`.
 
@@ -112,5 +113,5 @@ bash scripts/sync-site-design.sh ../vanilia <merged-commit>   # sync a specific 
 bash scripts/sync-site-design.sh --check ../vanilia           # verify the pin
 ```
 
-The site templates, tabs, and syntax highlighting are adapted from Vanilia.
+The site templates and syntax highlighting are adapted from Vanilia.
 The MIT notice is in `site/LICENSE-vanilia`.

@@ -25,19 +25,26 @@ fi
 commit=$(git -C "$vanilia" rev-parse --verify --end-of-options "${revision}^{commit}")
 
 scratch=$(mktemp -d)
-trap 'rm -f "$scratch/DESIGN.md" "$scratch/site.css"; rmdir "$scratch"' EXIT
+sources=(DESIGN.md static/shared/site.css static/tabs.js src/shared/position-editor-popup.ts)
+targets=(DESIGN.md site/shared/site.css site/tabs.js src/shared/position-editor-popup.ts)
+trap 'rm -f "$scratch"/*; rmdir "$scratch"' EXIT
 
-git -C "$vanilia" show "$commit:DESIGN.md" > "$scratch/DESIGN.md"
-git -C "$vanilia" show "$commit:static/shared/site.css" > "$scratch/site.css"
+for i in "${!sources[@]}"; do
+  git -C "$vanilia" show "$commit:${sources[i]}" > "$scratch/$i"
+done
 
-if $check; then
-  cmp "$scratch/DESIGN.md" DESIGN.md
-  cmp "$scratch/site.css" site/shared/site.css
-else
+if ! $check; then
   git -C "$vanilia" merge-base --is-ancestor "$commit" origin/master
-  mkdir -p site/shared
-  cp "$scratch/DESIGN.md" DESIGN.md
-  cp "$scratch/site.css" site/shared/site.css
+fi
+for i in "${!targets[@]}"; do
+  if $check; then
+    cmp "$scratch/$i" "${targets[i]}"
+  else
+    mkdir -p "$(dirname "${targets[i]}")"
+    cp "$scratch/$i" "${targets[i]}"
+  fi
+done
+if ! $check; then
   printf '%s\n' "$commit" > "$pin"
 fi
 

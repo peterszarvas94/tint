@@ -1,3 +1,4 @@
+import { positionEditorPopup } from "./shared/position-editor-popup.js";
 import { icon, styles } from "./appearance.js";
 import { activeCommands, commands, destination, pasteLink, resourceMarkup, smartEnter } from "./commands.js";
 import { EditHistory } from "./history.js";
@@ -623,51 +624,8 @@ export class TintEditor extends HTMLElement {
       }
       return;
     }
-    const viewport = this.#dialogViewport;
-    const x = viewport?.offsetLeft ?? 0;
-    const y = viewport?.offsetTop ?? 0;
-    const width = viewport?.width ?? win.innerWidth;
-    const height = viewport?.height ?? win.innerHeight;
-    const frame: Element = this.#fullscreen.open ? this.#fullscreen : this;
-    const rect = frame.getBoundingClientRect();
-    let left = Math.max(x, rect.left);
-    let right = Math.min(x + width, rect.right);
-    let top = Math.max(y, rect.top);
-    let bottom = Math.min(y + height, rect.bottom);
-
-    if (!frame.matches(":modal")) {
-      for (let parent: Element | null = frame.parentElement; parent;) {
-        const style = win.getComputedStyle(parent);
-        if (style.overflowX !== "visible" || style.overflowY !== "visible") {
-          const bounds = parent.getBoundingClientRect();
-          if (style.overflowX !== "visible") {
-            left = Math.max(left, bounds.left + parent.clientLeft);
-            right = Math.min(right, bounds.left + parent.clientLeft + parent.clientWidth);
-          }
-          if (style.overflowY !== "visible") {
-            top = Math.max(top, bounds.top + parent.clientTop);
-            bottom = Math.min(bottom, bounds.top + parent.clientTop + parent.clientHeight);
-          }
-        }
-        if (parent.matches(":modal, :popover-open")) break;
-        const ancestor = parent.parentElement;
-        const root = parent.getRootNode();
-        parent = ancestor ?? (root instanceof ShadowRoot ? root.host : null);
-      }
-    }
-
-    const gutter = 8;
-    const availableWidth = right > left ? right - left : width;
-    this.#dialog.style.maxWidth = `${Math.max(0, availableWidth - 2 * gutter)}px`;
-    this.#dialog.style.maxHeight = `${Math.max(0, height - 2 * gutter)}px`;
-    const centerX = right > left ? (left + right) / 2 : x + width / 2;
-    const centerY = bottom > top ? (top + bottom) / 2 : y + height / 2;
-    const { offsetWidth, offsetHeight } = this.#dialog;
-    Object.assign(this.#dialog.style, {
-      left: `${Math.max(x + gutter, Math.min(centerX - offsetWidth / 2, x + width - offsetWidth - gutter))}px`,
-      top: `${Math.max(y + gutter, Math.min(centerY - offsetHeight / 2, y + height - offsetHeight - gutter))}px`,
-      transform: "none",
-    });
+    positionEditorPopup(this.#dialog, this.#fullscreen.open ? this.#fullscreen : this, 8);
+    this.#dialog.style.transform = "none";
   };
 
   #closeFullscreen() {
