@@ -3,16 +3,34 @@ import { activeCommands, commands, destination, pasteLink, resourceMarkup, smart
 import { EditHistory } from "./history.js";
 import type {
   EditorSnapshot, HeadingLevel, ReplacementRange, SelectionDirection, TintCommand, TintCommandAlias, TintToolbarItem,
-  TintImageUpload,
+  TintImageUpload, TintLabels, TintPlugin, TintSetup, TintLabelName, TintLabel,
 } from "./types.js";
 
-export type { HeadingLevel, SelectionDirection, TintCommand, TintCommandAlias, TintToolbarItem, TintImageUpload } from "./types.js";
+export type { HeadingLevel, SelectionDirection, TintCommand, TintCommandAlias, TintToolbarItem, TintImageUpload, TintLabels, TintLabelMap, TintLabelName, TintPlugin, TintPluginCommand, TintPluginEditor, TintSetup } from "./types.js";
 
 type ResourceCommand = "link" | "image";
 type HistoryCommand = "undo" | "redo";
+type ImageStatus = "uploading" | "readingImage" | "uploadFailed";
 type PendingResource = { name: ResourceCommand; start: number; end: number; direction: SelectionDirection };
 
 const defaultToolbar = "bold italic | h1 h2 h3 | bulletList taskList orderedList blockquote | code codeBlock | link image | undo redo";
+const english: TintLabels = {
+  formatting: "Formatting", formattingGroup: "Formatting group {number}", edit: "Edit", markdown: "Markdown",
+  done: "Done", insert: "Insert", cancel: "Cancel", linkUrl: "URL", imageUrl: "Image URL",
+  chooseImageFile: "Image file", chooseFile: "Choose File", noFileChosen: "No file chosen",
+  orPasteUrl: "or paste URL", altText: "Alt text", linkText: "Link text", noTextYet: "No text yet",
+  insertLink: "Insert link", insertImage: "Insert image",
+  invalidLinkUrl: "Enter a valid URL.", invalidImageUrl: "Enter a valid image URL.",
+  invalidImageFile: "Choose an image file.", uploadFailed: "Could not insert image. Try again.",
+  uploading: "Uploading image…", readingImage: "Reading image…",
+  valueMissing: "Please fill out this field.", editNamed: "{edit}: {name}", headingMark: "H{level}",
+  imageUrlPlaceholder: "", altTextPlaceholder: "", linkUrlPlaceholder: "", linkTextPlaceholder: "",
+  invalidUploadUrl: "Image upload must return a valid HTTP(S) URL.",
+};
+const defaultLabels: Readonly<TintLabels> = Object.freeze({
+  ...Object.fromEntries(Object.entries(commands).map(([name, command]) => [name, command.label])),
+  ...english,
+});
 const mobileWidth = "(width < 640px)";
 const nativeFocusgroup = "focusGroup" in HTMLElement.prototype;
 const aliases = new Map<string, TintCommand>([
@@ -25,6 +43,15 @@ const shortcuts: Partial<Record<string, TintCommand>> = { b: "bold", i: "italic"
 
 function isCommand(name: string | undefined): name is TintCommand {
   return name !== undefined && Object.hasOwn(commands, name);
+}
+
+function inlineImage(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
 }
 
 const template = document.createElement("template");
@@ -49,9 +76,21 @@ template.innerHTML = `
   <dialog part="dialog" aria-labelledby="resource-title">
     <form method="dialog">
       <h1 id="resource-title"></h1>
-      <label>URL <input name="url" required autofocus inputmode="url"
-        autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+      <div class="image-source" hidden>
+        <label>
+          <span data-field-label></span>
+          <span class="file-control">
+            <span class="file-button"></span>
+            <span class="file-name" aria-hidden="true"></span>
+            <input type="file" name="file" accept="image/*">
+          </span>
+        </label>
+        <span class="source-divider">or paste URL</span>
+      </div>
+      <label><span id="url-label">URL</span><input name="url" required autofocus inputmode="url"
+        autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false"></label>
       <label><span id="resource-label"></span><input name="label"></label>
+      <p class="upload-status" role="status"></p>
       <div class="dialog-actions">
         <button type="button" value="cancel">Cancel</button>
         <button type="submit" value="insert">Insert</button>
@@ -61,6 +100,8 @@ template.innerHTML = `
 `;
 
 export class TintEditor extends HTMLElement {
+  /** Built-in translation keys and English fallback text. */
+  static get defaultLabels() { return defaultLabels; }
   static formAssociated = true;
   static observedAttributes = ["value", "required", "readonly", "disabled", "placeholder",
     "rows", "toolbar", "mobile-fullscreen", "aria-label", "aria-labelledby", "aria-describedby"];
@@ -76,9 +117,12 @@ export class TintEditor extends HTMLElement {
   #fullscreen: HTMLDialogElement;
   #mobileQuery?: MediaQueryList;
   #viewport?: VisualViewport;
+  #dialogViewport?: VisualViewport;
   #movingFullscreen = false;
   #dialog: HTMLDialogElement;
   #url: HTMLInputElement;
+  #file: HTMLInputElement;
+  #status: HTMLElement;
   #label: HTMLInputElement;
   #pending?: PendingResource;
   #dirty = false;
@@ -89,8 +133,15 @@ export class TintEditor extends HTMLElement {
   #composition?: { active: boolean };
   #committed = "";
   #buttons: HTMLButtonElement[] = [];
+  #statusKey?: ImageStatus;
+  #pluginLabels = new Map<string, TintLabel>();
+  #instanceLabels = new Map<string, TintLabel>();
+  #setupPlugins = new Map<string, TintPlugin>();
+  #translate = (name: TintLabelName | (string & Record<never, never>), vars: Record<string, string | number> = {}) => this.#lookupLabel(name, vars);
+  #fileName: HTMLElement;
   #uploadSequence = 0;
-  /** Optional host-owned image upload hook for pasted and dropped image files. */
+  #internalDrag = false;
+  /** Optional host-owned upload hook for picked, pasted and dropped images. */
   declare imageUpload?: TintImageUpload;
 
   constructor() {
@@ -107,6 +158,9 @@ export class TintEditor extends HTMLElement {
     this.#fullscreen = this.#root.querySelector<HTMLDialogElement>(".fullscreen")!;
     this.#dialog = this.#root.querySelector<HTMLDialogElement>('[part="dialog"]')!;
     this.#url = this.#dialog.querySelector<HTMLInputElement>('[name="url"]')!;
+    this.#file = this.#dialog.querySelector<HTMLInputElement>('[type="file"]')!;
+    this.#fileName = this.#dialog.querySelector<HTMLElement>(".file-name")!;
+    this.#status = this.#dialog.querySelector<HTMLElement>('[role="status"]')!;
     this.#label = this.#dialog.querySelector<HTMLInputElement>('[name="label"]')!;
     this.#observed = this.#snapshot();
 
@@ -122,11 +176,20 @@ export class TintEditor extends HTMLElement {
     this.#textarea.addEventListener("selectionchange", () => this.#selectionChanged());
     this.#textarea.addEventListener("keydown", (event) => this.#shortcut(event));
     this.#textarea.addEventListener("paste", (event) => this.#paste(event));
+    this.#textarea.addEventListener("dragstart", () => {
+      this.#internalDrag = this.selectionStart !== this.selectionEnd;
+    });
+    this.#textarea.addEventListener("dragend", () => {
+      this.#internalDrag = false;
+    });
     this.#textarea.addEventListener("dragover", (event) => {
-      if (this.#canEdit && !event.defaultPrevented && this.imageUpload
-        && [...(event.dataTransfer?.items ?? [])].some((item) => item.kind === "file" && item.type.startsWith("image/"))) {
-        event.preventDefault();
-      }
+      if (this.#internalDrag || !this.#canEdit || event.defaultPrevented || this.#dialog.open) return;
+      const data = event.dataTransfer;
+      if (!data) return;
+      const imageFile = [...data.items].some((item) => item.kind === "file" && item.type.startsWith("image/"));
+      const externalURL = ![...data.types].includes("Files")
+        && (data.types.includes("text/uri-list") || data.types.includes("text/html"));
+      if (imageFile || externalURL) event.preventDefault();
     });
     this.#textarea.addEventListener("drop", (event) => this.#drop(event));
     this.#root.addEventListener("focusout", (event) => {
@@ -146,7 +209,7 @@ export class TintEditor extends HTMLElement {
 
     this.#toolbar.addEventListener("click", ({ target }) => {
       const name = (target as Element | null)?.closest("button")?.dataset.command;
-      if (isCommand(name)) this.exec(name);
+      if (name && this.#hasCommand(name)) this.exec(name);
     });
     if (!nativeFocusgroup) {
       this.#toolbar.addEventListener("focusin", ({ target }) => {
@@ -156,26 +219,41 @@ export class TintEditor extends HTMLElement {
     }
 
     this.#dialog.addEventListener("submit", (event) => this.#submitResource(event));
+    this.#url.addEventListener("invalid", () => {
+      if (this.#url.validity.valueMissing) this.#url.setCustomValidity(this.t(this.#pending?.name === "image" ? "invalidImageUrl" : "invalidLinkUrl"));
+    });
     this.#dialog.querySelector('[value="cancel"]')!.addEventListener("click", () => this.#closeDialog());
     this.#dialog.addEventListener("input", (event) => {
       event.stopPropagation();
       this.#url.setCustomValidity("");
+      this.#file.setCustomValidity("");
+      if (event.target === this.#url && this.#url.value) this.#file.value = "";
+      if (event.target === this.#file && this.#file.files?.length) this.#url.value = "";
+      this.#url.required = !this.#file.files?.length;
+      this.#setImageStatus();
+      this.#syncFileName();
     });
     this.#dialog.addEventListener("close", () => {
-      if (!this.#dialog.open) this.#pending = undefined;
+      if (this.#dialog.open) return;
+      this.#dialogViewport?.removeEventListener("resize", this.#positionDialog);
+      this.#dialogViewport?.removeEventListener("scroll", this.#positionDialog);
+      this.ownerDocument.defaultView?.removeEventListener("resize", this.#positionDialog);
+      this.ownerDocument.defaultView?.removeEventListener("scroll", this.#positionDialog, true);
+      this.#dialogViewport = undefined;
+      this.#dialog.removeAttribute("style");
+      this.#pending = undefined;
     });
   }
 
   connectedCallback() {
     // Preserve properties assigned by an embedder before the module loaded.
-    for (const name of ["name", "defaultValue", "value", "toolbar", "disabled", "readOnly", "required", "placeholder", "rows", "mobileFullscreen"]) {
+    for (const name of ["name", "defaultValue", "value", "toolbar", "disabled", "readOnly", "required", "placeholder", "rows", "mobileFullscreen", "options"]) {
       if (!Object.hasOwn(this, name)) continue;
       const value: unknown = Reflect.get(this, name);
       Reflect.deleteProperty(this, name);
       Reflect.set(this, name, value);
     }
-    this.#renderToolbar();
-    this.#syncLabel();
+    this.#syncTranslations(true);
     this.#watchMobile();
     this.#syncEditable();
   }
@@ -263,18 +341,69 @@ export class TintEditor extends HTMLElement {
     this.#syncEditable();
   }
 
-  get toolbar(): (TintCommand | "|")[] {
+  get toolbar(): string[] {
     const layout = (this.getAttribute("toolbar") ?? defaultToolbar).trim();
     if (layout.toLowerCase() === "none") return [];
     return layout.split("|").map((group) => group.trim().split(/\s+/)
       .map((name) => aliases.get(name) ?? name)
-      .filter(isCommand))
+      .filter((name) => this.#hasCommand(name)))
       .filter((group) => group.length)
       .flatMap((group, index) => index ? ["|", ...group] : group);
   }
   set toolbar(layout: string | readonly TintToolbarItem[] | null | undefined) {
     if (layout == null) this.removeAttribute("toolbar");
     else this.setAttribute("toolbar", Array.isArray(layout) ? layout.join(" ") : String(layout));
+  }
+
+  setup(options: TintSetup = {}) {
+    if (!options || typeof options !== "object") throw new TypeError("setup() takes an options object");
+    if (options.labels) for (const [key, value] of Object.entries(options.labels)) {
+      if (value == null || value === "") this.#instanceLabels.delete(key);
+      else this.#instanceLabels.set(key, value);
+    }
+    if (options.plugins) for (const [name, plugin] of Object.entries(options.plugins)) {
+      if (plugin == null) this.#setupPlugins.delete(name);
+      else this.#setupPlugins.set(name, plugin);
+    }
+    this.#rebuildLabels();
+    this.#syncTranslations(Boolean(options.plugins));
+  }
+  /** Apply per-editor settings; may also be assigned before the element upgrades. */
+  set options(options: TintSetup) { this.setup(options); }
+  get t() { return this.#translate; }
+
+  #lookupLabel(name: string, vars: Record<string, string | number> = {}) {
+    const label = this.#instanceLabels.get(name) ?? this.#pluginLabels.get(name)
+      ?? (Object.hasOwn(defaultLabels, name) ? defaultLabels[name] : this.#pluginCommand(name)?.label);
+    if (label === undefined) return name;
+    if (typeof label === "function") return label(vars);
+    return label.replace(/\{(\w+)\}/g, (match, key: string) => Object.hasOwn(vars, key) ? String(vars[key]) : match);
+  }
+
+  #rebuildLabels() {
+    this.#pluginLabels.clear();
+    for (const plugin of this.#setupPlugins.values()) {
+      for (const [key, value] of Object.entries(plugin.labels ?? {})) {
+        if (value != null && value !== "") this.#pluginLabels.set(key, value);
+      }
+    }
+  }
+
+  #pluginCommand(name: string) {
+    if (!name || ["__proto__", "prototype", "constructor"].includes(name)) return undefined;
+    for (const plugin of this.#setupPlugins.values()) {
+      if (plugin.commands && Object.hasOwn(plugin.commands, name)) return plugin.commands[name];
+    }
+  }
+  #hasCommand(name: string) { return isCommand(name) || Boolean(this.#pluginCommand(name)); }
+
+  #resolveResourceLabels() {
+    const image = this.#pending?.name === "image";
+    this.#url.placeholder = this.t(image ? "imageUrlPlaceholder" : "linkUrlPlaceholder");
+    this.#label.placeholder = this.t(image ? "altTextPlaceholder" : "linkTextPlaceholder");
+    this.#dialog.querySelector("#url-label")!.textContent = this.t(image ? "imageUrl" : "linkUrl");
+    this.#dialog.querySelector("#resource-label")!.textContent = this.t(image ? "altText" : "linkText");
+    this.#dialog.querySelector("h1")!.textContent = this.t(image ? "insertImage" : "insertLink");
   }
 
   getMarkdown() { return this.value; }
@@ -305,9 +434,14 @@ export class TintEditor extends HTMLElement {
   insertImage(url: string | URL, alt = "") {
     return this.#canEdit && !this.#dialog.open && this.#insertResource("image", url, String(alt));
   }
-  exec(name: TintCommand | TintCommandAlias, arg?: string | URL) {
+  exec(name: TintCommand | TintCommandAlias | (string & Record<never, never>), arg?: string | URL) {
     name = aliases.get(name) ?? name;
-    if (!this.#canEdit || this.#dialog.open || !isCommand(name)) return false;
+    if (!this.#canEdit || this.#dialog.open) return false;
+    if (!isCommand(name)) {
+      const command = this.#pluginCommand(name);
+      if (command) return command.execute(this) !== false;
+      return false;
+    }
     const command = commands[name];
     if (name === "link" || name === "image") {
       if (arg === undefined) return this.#openResource(name);
@@ -337,10 +471,10 @@ export class TintEditor extends HTMLElement {
   #syncForm() {
     this.#observed = this.#snapshot();
     this.#internals.setFormValue(this.value);
-    const { validity, validationMessage } = this.#textarea;
+    const { validity } = this.#textarea;
     if (validity.valueMissing) {
       const anchor = this.#frame.hidden && !this.#edit.disabled ? this.#edit : this.#textarea;
-      this.#internals.setValidity({ valueMissing: true }, validationMessage, anchor);
+      this.#internals.setValidity({ valueMissing: true }, this.t("valueMissing"), anchor);
     } else {
       this.#internals.setValidity({});
     }
@@ -366,17 +500,53 @@ export class TintEditor extends HTMLElement {
       .map((id) => root.getElementById?.(id)).filter((element) => element != null);
     const labelled = resolve("aria-labelledby");
     const label = this.getAttribute("aria-label");
-    const labels = labelled.length ? labelled : label ? [] : [...this.labels];
+    const labels = labelled.length ? labelled : label ? [] : [...this.#internals.labels].filter((node): node is HTMLLabelElement => node instanceof HTMLLabelElement);
     if ("ariaLabelledByElements" in this.#textarea) {
       this.#textarea.ariaLabelledByElements = labels.length ? labels : null;
       this.#textarea.ariaDescribedByElements = resolve("aria-describedby");
     }
     const accessibleName = labelled.length || !label
-      ? labels.map((element) => element.textContent?.trim()).join(" ") || "Markdown"
+      ? labels.map((element) => element.textContent?.trim()).join(" ") || this.t("markdown")
       : label;
     this.#textarea.setAttribute("aria-label", accessibleName);
     this.#fullscreen.querySelector("h1")!.textContent = accessibleName;
-    this.#edit.setAttribute("aria-label", `Edit: ${accessibleName}`);
+    this.#edit.setAttribute("aria-label", this.t("editNamed", { edit: this.t("edit"), name: accessibleName }));
+  }
+
+  #syncFileName() {
+    this.#fileName.textContent = this.#file.files?.[0]?.name || this.t("noFileChosen");
+  }
+
+  #setImageStatus(key?: ImageStatus) {
+    this.#statusKey = key;
+    this.#status.textContent = key ? this.t(key, { name: this.#file.files?.[0]?.name ?? "" }) : "";
+  }
+
+  #syncTranslations(rebuildToolbar: boolean) {
+    this.#toolbar.setAttribute("aria-label", this.t("formatting"));
+    this.#edit.textContent = this.t("edit");
+    this.#fullscreen.querySelector("button")!.textContent = this.t("done");
+    this.#syncFileName();
+    this.#setImageStatus(this.#statusKey);
+    if (this.#url.validity.customError) this.#url.setCustomValidity(this.t(this.#pending?.name === "image" ? "invalidImageUrl" : "invalidLinkUrl"));
+    if (this.#file.validity.customError) this.#file.setCustomValidity(this.t("invalidImageFile"));
+    this.#dialog.querySelector(".file-button")!.textContent = this.t("chooseFile");
+    this.#dialog.querySelector("[data-field-label]")!.textContent = this.t("chooseImageFile");
+    this.#dialog.querySelector(".source-divider")!.textContent = this.t("orPasteUrl");
+    this.#dialog.querySelector('[value="cancel"]')!.textContent = this.t("cancel");
+    this.#dialog.querySelector('[value="insert"]')!.textContent = this.t("insert");
+    this.#resolveResourceLabels();
+    this.#syncLabel();
+    if (this.isConnected) {
+      if (rebuildToolbar) this.#renderToolbar();
+      else {
+        for (const [index, group] of Array.from(this.#toolbar.children).entries()) {
+          group.setAttribute("aria-label", this.t("formattingGroup", { number: index + 1 }));
+        }
+        for (const button of this.#buttons) this.#labelButton(button, button.dataset.command!);
+        this.#syncForm();
+      }
+    }
   }
 
   #watchMobile() {
@@ -402,7 +572,7 @@ export class TintEditor extends HTMLElement {
 
   #syncPreview() {
     if (this.#preview.hidden || this.#fullscreen.open) return;
-    const text = this.value || this.placeholder || "No text yet";
+    const text = this.value || this.placeholder || this.t("noTextYet");
     if (this.#previewText.textContent !== text) this.#previewText.textContent = text;
   }
 
@@ -443,6 +613,63 @@ export class TintEditor extends HTMLElement {
     });
   };
 
+  #positionDialog = () => {
+    if (!this.#dialog.open) return;
+    const win = this.ownerDocument.defaultView;
+    if (!win) return;
+    if (!win.matchMedia("(width < 640px), (pointer: coarse) and (height < 500px)").matches) {
+      for (const property of ["left", "top", "max-width", "max-height", "transform"]) {
+        this.#dialog.style.removeProperty(property);
+      }
+      return;
+    }
+    const viewport = this.#dialogViewport;
+    const x = viewport?.offsetLeft ?? 0;
+    const y = viewport?.offsetTop ?? 0;
+    const width = viewport?.width ?? win.innerWidth;
+    const height = viewport?.height ?? win.innerHeight;
+    const frame: Element = this.#fullscreen.open ? this.#fullscreen : this;
+    const rect = frame.getBoundingClientRect();
+    let left = Math.max(x, rect.left);
+    let right = Math.min(x + width, rect.right);
+    let top = Math.max(y, rect.top);
+    let bottom = Math.min(y + height, rect.bottom);
+
+    if (!frame.matches(":modal")) {
+      for (let parent: Element | null = frame.parentElement; parent;) {
+        const style = win.getComputedStyle(parent);
+        if (style.overflowX !== "visible" || style.overflowY !== "visible") {
+          const bounds = parent.getBoundingClientRect();
+          if (style.overflowX !== "visible") {
+            left = Math.max(left, bounds.left + parent.clientLeft);
+            right = Math.min(right, bounds.left + parent.clientLeft + parent.clientWidth);
+          }
+          if (style.overflowY !== "visible") {
+            top = Math.max(top, bounds.top + parent.clientTop);
+            bottom = Math.min(bottom, bounds.top + parent.clientTop + parent.clientHeight);
+          }
+        }
+        if (parent.matches(":modal, :popover-open")) break;
+        const ancestor = parent.parentElement;
+        const root = parent.getRootNode();
+        parent = ancestor ?? (root instanceof ShadowRoot ? root.host : null);
+      }
+    }
+
+    const gutter = 8;
+    const availableWidth = right > left ? right - left : width;
+    this.#dialog.style.maxWidth = `${Math.max(0, availableWidth - 2 * gutter)}px`;
+    this.#dialog.style.maxHeight = `${Math.max(0, height - 2 * gutter)}px`;
+    const centerX = right > left ? (left + right) / 2 : x + width / 2;
+    const centerY = bottom > top ? (top + bottom) / 2 : y + height / 2;
+    const { offsetWidth, offsetHeight } = this.#dialog;
+    Object.assign(this.#dialog.style, {
+      left: `${Math.max(x + gutter, Math.min(centerX - offsetWidth / 2, x + width - offsetWidth - gutter))}px`,
+      top: `${Math.max(y + gutter, Math.min(centerY - offsetHeight / 2, y + height - offsetHeight - gutter))}px`,
+      transform: "none",
+    });
+  };
+
   #closeFullscreen() {
     if (this.#fullscreen.open) {
       this.#closeDialog();
@@ -474,6 +701,14 @@ export class TintEditor extends HTMLElement {
     this.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
   }
 
+  #labelButton(button: HTMLButtonElement, name: string) {
+    const label = this.t(name);
+    button.title = label;
+    button.setAttribute("aria-label", label);
+    if (!isCommand(name)) button.textContent = label;
+    else if (commands[name].level) button.firstElementChild!.textContent = this.t("headingMark", { level: commands[name].level });
+  }
+
   #renderToolbar() {
     const layout = this.toolbar;
     this.#toolbar.replaceChildren();
@@ -485,7 +720,7 @@ export class TintEditor extends HTMLElement {
         group = this.ownerDocument.createElement("div");
         group.className = "group";
         group.setAttribute("role", "group");
-        group.setAttribute("aria-label", `Formatting group ${this.#toolbar.children.length + 1}`);
+        group.setAttribute("aria-label", this.t("formattingGroup", { number: this.#toolbar.children.length + 1 }));
         if (name === "|") {
           const separator = this.ownerDocument.createElement("span");
           separator.className = "separator";
@@ -497,16 +732,16 @@ export class TintEditor extends HTMLElement {
         if (name === "|") continue;
       }
 
-      const command = commands[name];
+      const command = isCommand(name) ? commands[name] : this.#pluginCommand(name);
+      if (!command) continue;
       const button = this.ownerDocument.createElement("button");
       button.type = "button";
       button.dataset.command = name;
-      button.title = command.label;
-      button.setAttribute("aria-label", command.label);
-      if (command.dialog) button.setAttribute("aria-haspopup", "dialog");
-      if (command.format || command.level || command.active) button.setAttribute("aria-pressed", "false");
+      if ("dialog" in command && command.dialog) button.setAttribute("aria-haspopup", "dialog");
+      if (isCommand(name) && (commands[name].format || commands[name].level || commands[name].active)) button.setAttribute("aria-pressed", "false");
       if (!nativeFocusgroup) button.tabIndex = this.#buttons.length ? -1 : 0;
-      button.innerHTML = icon(name);
+      if (isCommand(name)) button.innerHTML = icon(name);
+      this.#labelButton(button, name);
       group.append(button);
       this.#buttons.push(button);
     }
@@ -565,7 +800,7 @@ export class TintEditor extends HTMLElement {
     const data = event.clipboardData;
     if (!data) return;
     const file = [...data.files].find((item) => item.type.startsWith("image/"));
-    if (file && this.imageUpload) {
+    if (file) {
       event.preventDefault();
       void this.#uploadImage(file);
       return;
@@ -581,12 +816,44 @@ export class TintEditor extends HTMLElement {
   }
 
   #drop(event: DragEvent) {
-    if (event.defaultPrevented || !this.#canEdit || this.#dialog.open || !this.imageUpload) return;
-    const file = [...(event.dataTransfer?.files ?? [])].find((item) => item.type.startsWith("image/"));
-    if (!file) return;
-    // Prevent the browser from navigating to an image even when it cannot
-    // expose a caret inside the textarea through the shadow boundary.
+    if (this.#internalDrag || event.defaultPrevented || !this.#canEdit || this.#dialog.open) return;
+    const data = event.dataTransfer;
+    if (!data) return;
+    const file = [...data.files].find((item) => item.type.startsWith("image/"));
+    const uri = data.getData("text/uri-list").split(/\r?\n/)
+      .map((line) => line.trim()).find((line) => line && !line.startsWith("#"));
+    const html = data.getData("text/html");
+    const template = this.ownerDocument.createElement("template");
+    template.innerHTML = html;
+    const image = template.content.querySelector("img");
+    const anchor = template.content.querySelector("a");
+    const imageSource = image?.getAttribute("src")?.trim();
+    // Browsers can supply both a hosted image and a local copy of its pixels.
+    if (file && !(imageSource && /^https?:\/\//i.test(imageSource) && destination(imageSource, true))) {
+      event.preventDefault();
+      this.#setDropCaret(event);
+      void this.#uploadImage(file);
+      return;
+    }
+    const imageAlt = image?.getAttribute("alt")?.trim() ?? "";
+    const anchorSource = anchor?.getAttribute("href")?.trim();
+    const anchorText = anchor?.textContent?.trim() ?? "";
+    const plain = data.getData("text/plain").trim();
+    const candidate = imageSource || uri || anchorSource || plain;
+    if (!candidate || !/^(?:https?:\/\/|mailto:)/i.test(candidate)) return;
+    const isImage = Boolean(imageSource)
+      || /\.(?:avif|gif|jpe?g|png|svg|webp)(?:[?#]|$)/i.test(candidate);
+    if (isImage && !/^https?:\/\//i.test(candidate)) return;
+    const url = destination(candidate, isImage);
+    if (!url) return;
     event.preventDefault();
+    this.#setDropCaret(event);
+    const label = isImage ? imageAlt
+      : anchorText ? anchorText : plain && plain !== candidate ? plain : candidate;
+    this.#replace(resourceMarkup(url, label, isImage));
+  }
+
+  #setDropCaret(event: DragEvent) {
     const doc = this.ownerDocument as Document & {
       caretPositionFromPoint?: (x: number, y: number, options?: { shadowRoots?: ShadowRoot[] }) => { offsetNode: Node; offset: number } | null;
       caretRangeFromPoint?: (x: number, y: number) => Range | null;
@@ -604,48 +871,75 @@ export class TintEditor extends HTMLElement {
       // current selection rather than replacing it with a drop-derived range.
       this.setSelectionRange(this.selectionStart, this.selectionStart);
     }
-    void this.#uploadImage(file);
   }
 
-  async #uploadImage(file: File) {
-    const upload = this.imageUpload;
-    if (!upload || !this.#canEdit || this.#dialog.open) return;
+  async #uploadImage(file: File, pending?: PendingResource) {
+    if (!this.#canEdit) return;
     const snapshot = this.#snapshot();
-    const range: ReplacementRange = {
+    const range: ReplacementRange = pending ?? {
       start: snapshot.selectionStart,
       end: snapshot.selectionEnd,
       direction: snapshot.selectionDirection,
     };
     const sequence = ++this.#uploadSequence;
+    const current = () => sequence === this.#uploadSequence && this.#canEdit
+      && this.#dialog.open === Boolean(pending) && this.#pending === pending
+      && this.value === snapshot.value;
+    const alt = pending ? this.#label.value : file.name;
     try {
-      const url = await upload(file);
-      if (sequence !== this.#uploadSequence || !this.#canEdit || this.#dialog.open
-        || this.value !== snapshot.value || this.selectionStart !== snapshot.selectionStart
-        || this.selectionEnd !== snapshot.selectionEnd) return;
-      if (url == null || (typeof url !== "string" && !(url instanceof URL))) {
-        throw new TypeError("Image upload must return a valid HTTP(S) URL.");
-      }
-      const safeUrl = destination(url, true);
-      if (!safeUrl) throw new TypeError("Image upload must return a valid HTTP(S) URL.");
-      this.#replace(resourceMarkup(safeUrl, file.name, true), range, false);
+      if (!/^image\/[\w.+-]+$/i.test(file.type)) throw new TypeError(this.t("invalidImageFile"));
+      const upload = this.imageUpload;
+      const url = upload ? await upload(file) : await inlineImage(file);
+      const safeUrl = typeof url === "string" || url instanceof URL
+        ? (upload ? destination(url, true) : String(url)) : null;
+      if (!current() || (!pending && (this.selectionStart !== snapshot.selectionStart
+        || this.selectionEnd !== snapshot.selectionEnd))) return;
+      if (!safeUrl) throw new TypeError(this.t("invalidUploadUrl"));
+      if (pending) this.#closeDialog();
+      this.#replace(resourceMarkup(safeUrl, alt, true), range, Boolean(pending));
     } catch (error) {
-      if (sequence === this.#uploadSequence) {
+      if (current()) {
+        if (pending) this.#setImageStatus("uploadFailed");
         this.dispatchEvent(new CustomEvent("imageuploaderror", { detail: error, bubbles: true, composed: true }));
       }
+    } finally {
+      if (pending && this.#pending === pending) this.#setUploading(false);
     }
   }
 
+  #setUploading(busy: boolean) {
+    this.#file.disabled = this.#url.disabled = this.#label.disabled = busy;
+    this.#dialog.querySelector<HTMLButtonElement>('[value="insert"]')!.disabled = busy;
+  }
+
   #openResource(name: ResourceCommand) {
+    const image = name === "image";
+    this.#uploadSequence++;
+    this.#setUploading(false);
+    this.#setImageStatus();
+    this.#file.value = "";
+    this.#fileName.textContent = this.t("noFileChosen");
+    this.#file.setCustomValidity("");
+    this.#url.required = true;
+    this.#file.autofocus = image;
+    this.#url.autofocus = !image;
+    this.#dialog.querySelector<HTMLElement>(".image-source")!.hidden = !image;
     this.#pending = {
       name, start: this.selectionStart, end: this.selectionEnd, direction: this.selectionDirection,
     };
-    this.#dialog.querySelector("h1")!.textContent = commands[name].label;
-    this.#dialog.querySelector("#resource-label")!.textContent = name === "image" ? "Alt text" : "Link text";
+    this.#resolveResourceLabels();
     this.#dialog.returnValue = "";
     this.#url.value = "";
     this.#url.setCustomValidity("");
     this.#label.value = this.getSelectedText().replace(/\n/g, " ");
     this.#dialog.showModal();
+    this.#dialogViewport = this.ownerDocument.defaultView?.visualViewport ?? undefined;
+    this.#dialogViewport?.addEventListener("resize", this.#positionDialog);
+    this.#dialogViewport?.addEventListener("scroll", this.#positionDialog);
+    this.ownerDocument.defaultView?.addEventListener("resize", this.#positionDialog);
+    this.ownerDocument.defaultView?.addEventListener("scroll", this.#positionDialog, true);
+    this.#positionDialog();
+    this.ownerDocument.defaultView?.requestAnimationFrame(this.#positionDialog);
     return true;
   }
 
@@ -655,9 +949,22 @@ export class TintEditor extends HTMLElement {
     if (!pending || !this.#canEdit) return;
     const url = this.#url.value.trim();
     const image = pending.name === "image";
+    const file = image && this.#file.files?.[0];
+    if (file) {
+      if (this.#file.disabled) return;
+      if (!/^image\/[\w.+-]+$/i.test(file.type)) {
+        this.#file.setCustomValidity(this.t("invalidImageFile"));
+        this.#file.reportValidity();
+        return;
+      }
+      this.#setUploading(true);
+      this.#setImageStatus(this.imageUpload ? "uploading" : "readingImage");
+      void this.#uploadImage(file, pending);
+      return;
+    }
     const safeDestination = destination(url, image);
     if (!safeDestination) {
-      this.#url.setCustomValidity("Enter a valid URL.");
+      this.#url.setCustomValidity(this.t(image ? "invalidImageUrl" : "invalidLinkUrl"));
       this.#url.reportValidity();
       return;
     }

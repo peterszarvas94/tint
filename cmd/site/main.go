@@ -52,6 +52,7 @@ var referenceSections = map[string][]navItem{
 	"api": {
 		{Title: "Editor properties", Href: "#properties"},
 		{Title: "Editor methods", Href: "#methods"},
+		{Title: "Plugins and translations", Href: "#plugins"},
 		{Title: "Events", Href: "#events"},
 		{Title: "Package export", Href: "#package"},
 	},
@@ -66,6 +67,7 @@ var examples = []page{
 	{Slug: "basic", Title: "Basic editor", Description: "The smallest setup: one element with an initial Markdown value."},
 	{Slug: "form", Title: "Inside a form", Description: "The editor is form-associated: name, required, FormData and reset work like a native field."},
 	{Slug: "api", Title: "JavaScript API", Description: "Read a selection and run commands from your own controls."},
+	{Slug: "labels", Title: "Translated editor", Description: "Hungarian labels for the editor and a custom signature command."},
 	{Slug: "theme", Title: "Custom theme", Description: "Restyle the editor with --te-* CSS custom properties."},
 	{Slug: "toolbar", Title: "Toolbar layout", Description: "Pick the toolbar buttons and arrange them into groups."},
 	{Slug: "readonly", Title: "Readonly source", Description: "Offer selectable Markdown without editing controls."},
@@ -217,7 +219,7 @@ func exampleHandler(view *template.Template, live bool) http.HandlerFunc {
 				return
 			}
 			current := &example{page: item, Source: strings.TrimSpace(string(source))}
-			if slug == "comment" {
+			if slug == "comment" || slug == "labels" {
 				current.HTML = template.HTML(current.Source)
 			}
 			if live {

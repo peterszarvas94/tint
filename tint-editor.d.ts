@@ -37,15 +37,39 @@ to markdown formatting were extracted and adapted from GitHub's implementation.
 type HeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
 type TintCommand = "bold" | "italic" | `h${HeadingLevel}` | "bulletList" | "orderedList" | "blockquote" | "code" | "codeBlock" | "taskList" | "link" | "image" | "undo" | "redo";
 type TintCommandAlias = "quote" | "makeLink";
-type TintToolbarItem = TintCommand | TintCommandAlias | "|";
-/** Upload an image pasted or dropped into the editor; return its public URL. */
+type TintToolbarItem = TintCommand | TintCommandAlias | "|" | (string & Record<never, never>);
+interface TintPluginCommand {
+  label: string;
+  execute(editor: TintPluginEditor): boolean | void;
+}
+interface TintPluginEditor {
+  value: string;
+  t: (name: TintLabelName | (string & Record<never, never>), vars?: Record<string, string | number>) => string;
+  getSelectedText(): string;
+  insertText(text: string): boolean;
+}
+interface TintPlugin {
+  commands?: Record<string, TintPluginCommand>;
+  labels?: TintLabelMap;
+}
+type TintLabel = string | ((vars: Record<string, string | number>) => string);
+type TintLabelMap = Partial<Record<TintLabelName, TintLabel | null>> & Record<string, TintLabel | null | undefined>;
+type TintLabelName = TintCommand | "insertLink" | "insertImage" | "formatting" | "formattingGroup" | "edit" | "markdown" | "done" | "insert" | "cancel" | "linkUrl" | "imageUrl" | "chooseFile" | "noFileChosen" | "orPasteUrl" | "altText" | "linkText" | "noTextYet" | "chooseImageFile" | "invalidLinkUrl" | "invalidImageUrl" | "invalidImageFile" | "uploadFailed" | "uploading" | "readingImage" | "invalidUploadUrl" | "valueMissing" | "editNamed" | "headingMark" | "imageUrlPlaceholder" | "altTextPlaceholder" | "linkUrlPlaceholder" | "linkTextPlaceholder";
+type TintLabels = Record<string, string>;
+interface TintSetup {
+  labels?: TintLabelMap;
+  plugins?: Record<string, TintPlugin | null | undefined>;
+}
+/** Upload a picked, pasted or dropped image and return its public URL. */
 type TintImageUpload = (file: File) => string | URL | Promise<string | URL>;
 type SelectionDirection = "forward" | "backward" | "none";
 export declare class TintEditor extends HTMLElement {
   #private;
+  /** Built-in translation keys and English fallback text. */
+  static get defaultLabels(): Readonly<TintLabels>;
   static formAssociated: boolean;
   static observedAttributes: string[];
-  /** Optional host-owned image upload hook for pasted and dropped image files. */
+  /** Optional host-owned upload hook for picked, pasted and dropped images. */
   imageUpload?: TintImageUpload;
   constructor();
   connectedCallback(): void;
@@ -79,8 +103,12 @@ export declare class TintEditor extends HTMLElement {
   formResetCallback(): void;
   formStateRestoreCallback(state: string | File | FormData | null): void;
   formDisabledCallback(disabled: boolean): void;
-  get toolbar(): (TintCommand | "|")[];
+  get toolbar(): string[];
   set toolbar(layout: string | readonly TintToolbarItem[] | null | undefined);
+  setup(options?: TintSetup): void;
+  /** Apply per-editor settings; may also be assigned before the element upgrades. */
+  set options(options: TintSetup);
+  get t(): (name: TintLabelName | (string & Record<never, never>), vars?: Record<string, string | number>) => string;
   getMarkdown(): string;
   setMarkdown(markdown: string | null | undefined): void;
   focus(options?: FocusOptions): void;
@@ -94,11 +122,11 @@ export declare class TintEditor extends HTMLElement {
   }): boolean;
   insertText(text: string | null | undefined): boolean;
   insertImage(url: string | URL, alt?: string): boolean;
-  exec(name: TintCommand | TintCommandAlias, arg?: string | URL): boolean;
+  exec(name: TintCommand | TintCommandAlias | (string & Record<never, never>), arg?: string | URL): boolean;
 }
 declare global {
   interface HTMLElementTagNameMap {
     "tint-editor": TintEditor;
   }
 }
-export type { HeadingLevel, SelectionDirection, TintCommand, TintCommandAlias, TintImageUpload, TintToolbarItem };
+export type { HeadingLevel, SelectionDirection, TintCommand, TintCommandAlias, TintImageUpload, TintLabelMap, TintLabelName, TintLabels, TintPlugin, TintPluginCommand, TintPluginEditor, TintSetup, TintToolbarItem };

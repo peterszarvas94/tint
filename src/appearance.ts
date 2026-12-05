@@ -7,8 +7,12 @@ export const styles = `
     --_accent: var(--te-accent, LinkText);
     --_surface: var(--te-surface, Canvas);
     --_toolbar: var(--te-toolbar, color-mix(in srgb, CanvasText 5%, Canvas));
+    --_space: var(--te-spacing, .5rem);
+    --_radius: var(--te-radius, .65rem);
+    --_editor-font: var(--te-font, max(1rem, 1em)/1.6 var(--me-font-mono, ui-monospace, SFMono-Regular, Consolas, monospace));
     color: CanvasText;
     font: inherit;
+    font-family: var(--te-font-ui, inherit);
   }
   :host([hidden]), [hidden] { display: none; }
   .frame {
@@ -18,23 +22,12 @@ export const styles = `
     background: var(--_surface);
     overflow: hidden;
   }
-  textarea {
-    display: block;
-    box-sizing: border-box;
-    inline-size: 100%;
-    padding: var(--te-padding, .9rem);
-    resize: vertical;
-    border: 0;
-    background: transparent;
-    color: inherit;
-    font: var(--te-font, 1rem/1.6 ui-monospace, SFMono-Regular, Consolas, monospace);
-  }
   .toolbar {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    padding: .35rem;
-    gap: .25rem;
+    padding: calc(var(--_space) * .7);
+    gap: calc(var(--_space) / 2);
     border-block-end: 1px solid var(--_border);
     background: var(--_toolbar);
   }
@@ -47,7 +40,7 @@ export const styles = `
     font: inherit;
     color: inherit;
     cursor: pointer;
-    border-radius: .35rem;
+    border-radius: calc(var(--_radius) * .55);
   }
   .toolbar button {
     display: inline-grid;
@@ -84,44 +77,114 @@ export const styles = `
     padding: var(--me-padding, .85rem 1rem);
     background: transparent;
     color: inherit;
-    font: max(1rem, 1em)/1.6 var(--me-font-mono, ui-monospace, monospace);
+    font: var(--_editor-font);
   }
   textarea:disabled { color: GrayText; }
-  dialog {
+  dialog:not(.fullscreen) {
+    --_dialog-muted: color-mix(in srgb, currentColor 75%, var(--_surface));
+    --_dialog-small: .875em;
+    --_dialog-field-size: 2.75rem;
     box-sizing: border-box;
+    position: fixed;
+    inset: 50% auto auto 50%;
+    transform: translate(-50%, -50%);
     inline-size: min(26rem, calc(100% - 2rem));
-    padding: 1.25rem;
+    max-block-size: calc(100dvh - 2rem);
+    overflow: auto;
+    margin: 0;
+    padding: calc(var(--_space) * 2.5);
     border: 1px solid var(--_border);
-    border-radius: var(--te-radius, .65rem);
+    border-radius: var(--_radius);
     background: var(--_surface);
     color: inherit;
     box-shadow: 0 .75rem 3rem #0003;
   }
   dialog:modal { overscroll-behavior: contain; }
   dialog::backdrop { background: #0007; overflow: hidden; overscroll-behavior: contain; }
-  dialog h1 { margin: 0 0 1rem; font-size: 1.2em; }
-  dialog label { display: grid; gap: .25rem; margin-block-end: .75rem; }
-  dialog input {
+  dialog h1 { margin: 0 0 calc(var(--_space) * 1.5); font-family: inherit; font-size: 1em; font-weight: 650; line-height: 1.3; }
+  dialog label {
+    display: grid;
+    gap: calc(var(--_space) / 2);
+    margin-block-end: calc(var(--_space) * 1.5);
+    font-size: var(--_dialog-small);
+  }
+  dialog label > span:not(.file-control) { color: var(--_dialog-muted); }
+  dialog input, .file-control {
     box-sizing: border-box;
+    min-block-size: var(--_dialog-field-size);
     min-inline-size: 0;
-    padding: .55rem .65rem;
+    padding-inline: calc(var(--_space) * 1.25);
     border: 1px solid var(--_border);
-    border-radius: .35rem;
+    border-radius: calc(var(--_radius) * .55);
+    background: var(--_surface);
+    color: inherit;
     font: inherit;
     font-size: max(1rem, 1em);
   }
-  .dialog-actions { display: flex; flex-wrap: wrap; justify-content: end; gap: .5rem; }
-  .dialog-actions button {
-    padding: .5rem .85rem;
-    border: 1px solid var(--_border);
-    background: ButtonFace;
-    color: ButtonText;
+  dialog input:focus-visible, .file-control:has(input:focus-visible) {
+    border-color: var(--_accent);
+    outline: 2px solid var(--_accent);
+    outline-offset: 1px;
   }
-  .dialog-actions button[value="insert"] { background: var(--_accent); color: var(--te-accent-text, Canvas); }
+  .dialog-actions { display: flex; flex-wrap: wrap; justify-content: end; gap: var(--_space); }
+  .file-control {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, max-content) minmax(4ch, 1fr);
+    padding: 0;
+    overflow: hidden;
+  }
+  .file-button, .file-name {
+    align-content: center;
+    padding-inline: var(--_space);
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .file-button {
+    padding-inline: calc(var(--_space) * 1.5);
+    border-inline-end: 1px solid var(--_border);
+    background: var(--_toolbar);
+    font-weight: 600;
+  }
+  .file-control:has(input:enabled:hover) .file-button { background: color-mix(in srgb, currentColor 8%, var(--_toolbar)); }
+  .file-control input[type=file] {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    min-block-size: 0;
+    opacity: 0;
+  }
+  .file-control input:enabled, .file-control input:enabled::file-selector-button { cursor: pointer; }
+  .source-divider {
+    display: flex;
+    align-items: center;
+    gap: var(--_space);
+    margin-block-end: calc(var(--_space) * 1.5);
+    color: var(--_dialog-muted);
+    font-size: var(--_dialog-small);
+  }
+  .source-divider::before, .source-divider::after { content: ""; flex: 1; border-block-start: 1px solid var(--_border); }
+  .upload-status {
+    margin: 0;
+    color: var(--_dialog-muted);
+    font-size: var(--_dialog-small);
+    overflow-wrap: anywhere;
+  }
+  .upload-status:not(:empty) { margin-block-end: calc(var(--_space) * 1.5); }
+  .dialog-actions button {
+    padding: var(--_space) calc(var(--_space) * 1.5);
+    border: 1px solid var(--_border);
+    background: var(--_toolbar);
+    color: inherit;
+  }
+  .dialog-actions button[value="insert"]:enabled { background: var(--_accent); color: var(--te-accent-text, Canvas); }
+  .dialog-actions button:disabled { color: GrayText; }
   .mobile-preview:not([hidden]) {
     position: relative;
     display: grid;
-    gap: .5rem;
+    gap: var(--_space);
     padding: var(--te-padding, .9rem);
     border: 1px solid var(--_border);
     border-radius: var(--te-radius, .65rem);
@@ -137,7 +200,7 @@ export const styles = `
     overflow: hidden;
     overflow-wrap: anywhere;
     white-space: pre-wrap;
-    font: var(--te-font, 1rem/1.6 ui-monospace, SFMono-Regular, Consolas, monospace);
+    font: var(--_editor-font);
   }
   .mobile-button {
     min-block-size: 2.75rem;
@@ -153,6 +216,7 @@ export const styles = `
     inset: 0;
   }
   .fullscreen {
+    box-sizing: border-box;
     position: fixed;
     inset: 0 auto auto 0;
     width: 100%;
@@ -164,6 +228,8 @@ export const styles = `
     padding: 0 0 env(safe-area-inset-bottom, 0px);
     border: 0;
     border-radius: 0;
+    background: var(--_surface);
+    color: inherit;
     box-shadow: none;
     overflow: hidden;
   }
@@ -175,7 +241,7 @@ export const styles = `
     justify-content: space-between;
     gap: .5rem;
     padding-block: max(.35rem, env(safe-area-inset-top, 0px)) .35rem;
-    padding-inline: max(.75rem, env(safe-area-inset-left, 0px)) max(.75rem, env(safe-area-inset-right, 0px));
+    padding-inline: max(calc(var(--_space) * 1.5), env(safe-area-inset-left, 0px)) max(calc(var(--_space) * 1.5), env(safe-area-inset-right, 0px));
     border-block-end: 1px solid var(--_border);
   }
   .fullscreen-header h1 { margin: 0; font-size: 1rem; overflow-wrap: anywhere; }
@@ -205,7 +271,8 @@ export const styles = `
   }
   .fullscreen .group { flex: none; flex-wrap: nowrap; }
   @media (pointer: coarse) {
-    .toolbar button, .dialog-actions button, dialog input { min-block-size: 3rem; }
+    dialog:not(.fullscreen) { --_dialog-field-size: 3rem; }
+    .toolbar button, .dialog-actions button { min-block-size: 3rem; }
     .toolbar button { min-inline-size: 3rem; }
   }
   @media (forced-colors: active) {
@@ -231,7 +298,7 @@ const paths = {
 
 export function icon(name: TintCommand) {
   if (/^h[1-6]$/.test(name)) {
-    return `<span class="heading-icon" aria-hidden="true">${name.toUpperCase()}</span>`;
+    return '<span class="heading-icon" aria-hidden="true"></span>';
   }
   return `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
     stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${paths[name as keyof typeof paths]}</svg>`;

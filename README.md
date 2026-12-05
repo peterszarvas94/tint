@@ -32,6 +32,10 @@ JavaScript. When setting defaults in HTML, escape attribute content as usual.
 - `toolbar="bold italic | h2 h3 | bulletList orderedList | link image"` sets
   button order and groups; `toolbar="none"` hides it. In JavaScript, assign a
   string, a flat array with `"|"` separators, or `null` to restore the default.
+- Use `editor.setup({ labels })` to translate controls, dialogs, validation,
+  and status messages. Plugins can supply their own labels and commands.
+  For example, `editor.setup({ labels: { chooseFile: "Tallózás", noFileChosen: "Nincs fájl" } })`
+  changes the file chooser captions. The system picker uses the browser or OS language.
 - `exec(name, url?)` runs a command. Names: `bold`, `italic`, `h1`–`h6`,
   `bulletList`, `orderedList`, `taskList`, `blockquote` (`quote`), `code`, `codeBlock`,
   `link` (`makeLink`), `image`, `undo`, `redo`. `link` and `image` open a URL
@@ -41,11 +45,16 @@ JavaScript. When setting defaults in HTML, escape attribute content as usual.
 - Press Enter in a list or quote to continue it. New tasks are unchecked;
   Enter on an empty item exits. To make a link, select its label and paste
   an HTTP(S) or `mailto:` URL. Selecting text in an inline link updates its
-  destination. With no selection, the URL is pasted as ordinary text.
-- Set `editor.imageUpload` to a function that receives a pasted or dropped
+  destination. With no selection, the URL is pasted as ordinary text. Drop
+  external URLs into the editor to insert a link; dropped hosted image URLs
+  insert image Markdown.
+- Pick a file in **Insert image**, paste or drop it, or enter an image URL.
+  Set `editor.imageUpload` to a function that receives the local
   image `File` and returns its URL (or a promise for it). Tint inserts Markdown;
   your app handles storage, validation, and permissions. Without the callback,
-  Tint doesn't upload files. Listen for `imageuploaderror` to show a failure.
+  Tint embeds the file as a data URL in the Markdown without sending it anywhere.
+  Use the callback if your Markdown renderer blocks data URLs or your app limits
+  draft size. Listen for `imageuploaderror` to show a failure.
 - `focus()`, `selectionStart`, `selectionEnd`, `selectionDirection`,
   `setSelectionRange(start, end, direction?)`, `getSelectedText()`,
   `insertText(text)`, and `isActive(name, { level }?)` support external controls.
@@ -55,8 +64,12 @@ Add `mobile-fullscreen` (or set `editor.mobileFullscreen = true`) for a Markdown
 preview and full-screen editing on touch screens narrower than 640 px.
 
 Style with `--te-accent`, `--te-accent-text`, `--te-border`, `--te-surface`,
-`--te-toolbar`, `--te-radius`, `--te-padding`, or `--te-font`, or with
-`::part(frame)`, `::part(toolbar)`, `::part(textarea)` and `::part(dialog)`.
+`--te-toolbar`, `--te-radius`, `--te-spacing`, `--te-padding`, `--te-font-ui`,
+or `--te-font`. `--te-font-ui` sets the UI font family; `--te-font` sets the
+editor and preview font shorthand. Legacy `--me-min-height`, `--me-padding`,
+and `--me-font-mono` remain available for textarea sizing and fallback font.
+You can also style `::part(frame)`, `::part(toolbar)`, `::part(textarea)`,
+`::part(fullscreen)`, and `::part(dialog)`.
 
 The sample at `index.html` uses the real form submit event and `FormData` to
 save to browser storage. Reload restores the saved source; Reset restores the

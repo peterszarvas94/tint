@@ -34,7 +34,7 @@
 
 <h2 id="script-tag">Script tag</h2>
 <p>Add a module script to your page:</p>
-{{template "code" `<script type="module" src="https://cdn.jsdelivr.net/npm/tint-editor@0.1.2/tint-editor.js"></script>`}}
+{{template "code" `<script type="module" src="https://cdn.jsdelivr.net/npm/tint-editor@0.2.0/tint-editor.js"></script>`}}
 <p>Then add the element in the body:</p>
 {{template "code" `<label for="notes">Notes</label>
 <tint-editor id="notes" name="body"></tint-editor>`}}
@@ -49,13 +49,13 @@
 
 <h3 id="cdn">Versions and unpkg</h3>
 <p>Pin the version to keep the same build. The module is also available on unpkg:</p>
-{{template "code" `<script type="module" src="https://unpkg.com/tint-editor@0.1.2/tint-editor.js"></script>`}}
+{{template "code" `<script type="module" src="https://unpkg.com/tint-editor@0.2.0/tint-editor.js"></script>`}}
 
 <h2 id="import-map">ES module with an import map</h2>
 {{template "code" `<script type="importmap">
   {
     "imports": {
-      "tint-editor": "https://cdn.jsdelivr.net/npm/tint-editor@0.1.2/tint-editor.js"
+      "tint-editor": "https://cdn.jsdelivr.net/npm/tint-editor@0.2.0/tint-editor.js"
     }
   }
 </script>
@@ -65,7 +65,7 @@
 <div class="callout">Place the import map before any module that imports Tint.</div>
 
 <h2 id="self-host">Self-hosting the file</h2>
-{{template "code" `curl -LO https://cdn.jsdelivr.net/npm/tint-editor@0.1.2/tint-editor.js`}}
+{{template "code" `curl -LO https://cdn.jsdelivr.net/npm/tint-editor@0.2.0/tint-editor.js`}}
 <p>Serve the file with your site and use its URL in the script tag or import map.</p>
 
 <h2 id="npm">npm and bundlers</h2>
@@ -190,8 +190,8 @@ editor.toolbar = null; // Restore the default`}}
 
 {{define "doc/integrations"}}
 <p>Tint exposes <code>value</code> and ordinary input events for reactive bindings. Inside a form, it submits as a named field.</p>
-<h2 id="image-uploads">Paste or drop an image</h2>
-<p>Set <code>imageUpload</code> on an editor to accept image files. Your app handles authentication, validates and stores the file, and returns a URL. Tint inserts the Markdown image reference.</p>
+<h2 id="image-uploads">Insert an image</h2>
+<p>Choose a file in <strong>Insert image</strong>, paste it, or drop it into the editor. Tint embeds local files as data URLs. To store them on your server instead, set <code>imageUpload</code> to a function that returns the stored image URL.</p>
 {{template "code" `<label for="notes">Notes</label>
 <tint-editor id="notes"></tint-editor>
 <p id="upload-status" role="status"></p>
@@ -211,7 +211,7 @@ editor.addEventListener("imageuploaderror", () => {
   statusMessage.textContent = "Could not insert the image.";
 });
 </script>`}}
-<p><code>/uploads</code> is your own endpoint. Without a callback, Tint does not upload pasted or dropped files. The Image toolbar button accepts a URL in either case.</p>
+<p><code>/uploads</code> is your own endpoint. An image entered by URL uses that address directly.</p>
 <p>Paste or drop one image at a time. If you change the text or selection before the upload finishes, Tint leaves the draft alone.</p>
 <h2 id="demos">Integration demos</h2>
 <ul>
@@ -281,6 +281,42 @@ editor.addEventListener("imageuploaderror", () => {
     </tbody>
   </table>
 </div>
+<h2 id="plugins">Plugins and translations</h2>
+<p>Override a label for one editor with <code>setup()</code>. <code>TintEditor.defaultLabels</code> lists the built-in keys and their English text.</p>
+{{template "code" `editor.setup({
+  labels: {
+    image: "Kép",
+    insertImage: "Kép beszúrása",
+    chooseImageFile: "Képfájl",
+    chooseFile: "Tallózás",
+    noFileChosen: "Nincs fájl",
+    orPasteUrl: "vagy illessz be egy címet",
+    imageUrl: "Kép címe",
+    imageUrlPlaceholder: "A kép webcíme",
+    altText: "Helyettesítő szöveg",
+    altTextPlaceholder: "Írd le a képet",
+    cancel: "Mégse",
+    insert: "Beszúrás",
+  },
+});`}}
+<p>The selected filename comes from the file. The system picker follows the browser or OS language.</p>
+<p>Plugins can supply commands and their default labels. Use a command’s name in a toolbar layout or with <code>exec()</code>.</p>
+{{template "code" `editor.setup({
+  plugins: {
+    signature: {
+      commands: {
+        sign: {
+          label: "Insert signature",
+          execute: editor => editor.insertText("— Alex"),
+        },
+      },
+    },
+  },
+  labels: { sign: "Aláírás beszúrása" },
+});
+editor.toolbar = ["bold", "italic", "|", "sign"];`}}
+<p>Plugins can call <code>editor.t(key, values)</code> for their own messages. A label can be a string with placeholders such as <code>{name}</code>, or a function that receives those values. Editor overrides take precedence over plugin defaults. Pass <code>null</code> for a label to restore its fallback, or for a plugin to remove it.</p>
+<p>Before the module loads, assign the same settings to <code>editor.options</code>. The <code>labels</code> property on the element still returns its associated HTML labels.</p>
 <h2 id="events">Events</h2>
 <p>Listen for <code>input</code> and <code>change</code> as described in <a href="/docs/events">Events</a>.</p>
 <h2 id="package">Package export</h2>

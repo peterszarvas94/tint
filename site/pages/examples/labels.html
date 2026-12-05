@@ -1,0 +1,40 @@
+<tint-editor id="translated" lang="hu" required mobile-fullscreen rows="5"
+  toolbar="bold italic | h1 h2 h3 h4 h5 h6 | bulletList orderedList taskList blockquote | code codeBlock | link image | undo redo | sign"></tint-editor>
+
+<script type="module">
+  await customElements.whenDefined("tint-editor");
+  const editor = document.querySelector("#translated");
+  editor.setup({
+    plugins: {
+      signature: {
+        commands: {
+          sign: { label: "Insert signature", execute: editor => editor.insertText("— Alex") },
+        },
+      },
+    },
+    labels: {
+      bold: "Félkövér", italic: "Dőlt", headingMark: "C{level}",
+      h1: "Első szintű címsor", h2: "Második szintű címsor", h3: "Harmadik szintű címsor",
+      h4: "Negyedik szintű címsor", h5: "Ötödik szintű címsor", h6: "Hatodik szintű címsor",
+      bulletList: "Felsorolás", orderedList: "Számozott lista", taskList: "Feladatlista",
+      blockquote: "Idézet", code: "Sorközi kód", codeBlock: "Kódblokk",
+      link: "Hivatkozás", image: "Kép", undo: "Visszavonás", redo: "Újra",
+      sign: "Aláírás beszúrása",
+      formatting: "Formázás", formattingGroup: "{number}. formázási csoport",
+      markdown: "Szövegszerkesztő", edit: "Szerkesztés", editNamed: "{name}: {edit}",
+      done: "Kész", noTextYet: "Még nincs szöveg.", valueMissing: "Töltsd ki ezt a mezőt.",
+      insertLink: "Hivatkozás beszúrása", linkUrl: "Hivatkozás címe",
+      linkUrlPlaceholder: "A hivatkozás webcíme", linkText: "Hivatkozás szövege",
+      linkTextPlaceholder: "Megjelenő szöveg", invalidLinkUrl: "Adj meg egy érvényes címet.",
+      insertImage: "Kép beszúrása", chooseImageFile: "Képfájl", chooseFile: "Tallózás",
+      noFileChosen: "Nincs fájl kiválasztva", orPasteUrl: "vagy illessz be egy címet",
+      imageUrl: "Kép címe", imageUrlPlaceholder: "A kép webcíme",
+      altText: "Helyettesítő szöveg", altTextPlaceholder: "Írd le a képet",
+      invalidImageUrl: "Adj meg egy érvényes képcímet.", invalidImageFile: "Válassz képfájlt.",
+      uploading: "Feltöltés: {name}", readingImage: "Beolvasás: {name}",
+      uploadFailed: "A képet nem sikerült beszúrni.",
+      invalidUploadUrl: "A feltöltésnek érvényes HTTP- vagy HTTPS-címet kell visszaadnia.",
+      cancel: "Mégse", insert: "Beszúrás",
+    },
+  });
+</script>
