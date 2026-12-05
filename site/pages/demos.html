@@ -13,7 +13,7 @@
           <site-tabs>
             <div class="tab-list" role="tablist" aria-label="{{.Title}} demo">
               <button type="button" role="tab" id="{{.Slug}}-editor-tab" data-panel="editor" aria-selected="true" tabindex="0">Editor</button>
-              <button type="button" role="tab" id="{{.Slug}}-output-tab" data-panel="output" aria-selected="false" tabindex="-1">Output Markdown</button>
+              <button type="button" role="tab" id="{{.Slug}}-rendered-tab" data-panel="rendered" aria-selected="false" tabindex="-1">Rendered</button>
               <button type="button" role="tab" id="{{.Slug}}-code-tab" data-panel="code" aria-selected="false" tabindex="-1">Code</button>
             </div>
             <section role="tabpanel" id="editor" aria-labelledby="{{.Slug}}-editor-tab">
@@ -21,10 +21,10 @@
                   {{.HTML}}
               </div>
             </section>
-            <section role="tabpanel" id="output" aria-labelledby="{{.Slug}}-output-tab" data-output-panel hidden="until-found">
+            <section role="tabpanel" id="rendered" aria-labelledby="{{.Slug}}-rendered-tab" hidden="until-found">
               <div class="demo-panel">
-                <p class="hint" role="status">Current Markdown source</p>
-                <div class="code-block"><button type="button" class="copy-btn" data-on:click="@copy(el)">Copy</button><pre tabindex="0"><code></code></pre></div>
+                <p class="hint" role="status" hidden></p>
+                <div data-rendered-markdown></div>
               </div>
             </section>
             <section role="tabpanel" id="code" aria-labelledby="{{.Slug}}-code-tab" hidden="until-found">

@@ -2,6 +2,7 @@ package main
 
 import (
 	_ "embed"
+	"errors"
 	"io"
 	"log"
 	"net/http"
@@ -65,6 +66,27 @@ func saveHtmx(w http.ResponseWriter, r *http.Request) {
 }
 
 // endregion
+
+func renderDemoMarkdown(w http.ResponseWriter, r *http.Request) {
+	markdown, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 256<<10))
+	if err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			http.Error(w, "Markdown is too large", http.StatusRequestEntityTooLarge)
+		} else {
+			http.Error(w, "Could not read Markdown", http.StatusBadRequest)
+		}
+		return
+	}
+
+	result, err := markdownResult(string(markdown))
+	if err != nil {
+		http.Error(w, "Could not render Markdown", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	_, _ = io.WriteString(w, result)
+}
 
 // region result
 // Goldmark's default HTML renderer omits raw HTML and unsafe link destinations.
