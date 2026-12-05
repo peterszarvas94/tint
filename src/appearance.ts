@@ -218,6 +218,7 @@ const paths = {
   bold: '<path d="M6 4h7a4 4 0 0 1 0 8H6zm0 8h8a4 4 0 0 1 0 8H6z"/>',
   italic: '<path d="M19 4h-9m4 0-4 16m4 0H5"/>',
   bulletList: '<path d="M9 5h11M9 12h11M9 19h11M4 5h.01M4 12h.01M4 19h.01"/>',
+  taskList: '<path d="m3 6 2 2 4-5m3 3h9m-9 11h9"/><rect x="3" y="14" width="6" height="6" rx="1"/>',
   orderedList: '<path d="M10 6h10m-10 6h10m-10 6h10M4 4h1v5M4 13a1.5 1.5 0 1 1 2.5 1l-2.5 3h3"/>',
   blockquote: '<path d="M11 5c-4 1-6 4-6 7v5h5v-5H5m15-7c-4 1-6 4-6 7v5h5v-5h-5"/>',
   code: '<path d="m8 6-6 6 6 6m8-12 6 6-6 6m-2-14-4 16"/>',

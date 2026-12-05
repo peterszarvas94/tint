@@ -1,6 +1,6 @@
 {
   "name": "tint-editor",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "A form-associated CommonMark editor for HTML forms, shipped as one browser module.",
   "repository": {
     "type": "git",

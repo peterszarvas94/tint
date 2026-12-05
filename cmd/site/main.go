@@ -69,6 +69,7 @@ var examples = []page{
 	{Slug: "theme", Title: "Custom theme", Description: "Restyle the editor with --te-* CSS custom properties."},
 	{Slug: "toolbar", Title: "Toolbar layout", Description: "Pick the toolbar buttons and arrange them into groups."},
 	{Slug: "readonly", Title: "Readonly source", Description: "Offer selectable Markdown without editing controls."},
+	{Slug: "comment", Title: "Comment composer", Description: "A compact Markdown toolbar, character limit, and server-rendered preview."},
 }
 
 var demos = []page{
@@ -216,6 +217,9 @@ func exampleHandler(view *template.Template, live bool) http.HandlerFunc {
 				return
 			}
 			current := &example{page: item, Source: strings.TrimSpace(string(source))}
+			if slug == "comment" {
+				current.HTML = template.HTML(current.Source)
+			}
 			if live {
 				current.HTML = template.HTML(current.Source) // Only the checked-in demos listed above.
 				if source := handlerSource(slug); source != "" {

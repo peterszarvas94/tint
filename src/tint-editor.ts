@@ -1,17 +1,18 @@
 import { icon, styles } from "./appearance.js";
-import { activeCommands, commands, destination, resourceMarkup } from "./commands.js";
+import { activeCommands, commands, destination, pasteLink, resourceMarkup, smartEnter } from "./commands.js";
 import { EditHistory } from "./history.js";
 import type {
   EditorSnapshot, HeadingLevel, ReplacementRange, SelectionDirection, TintCommand, TintCommandAlias, TintToolbarItem,
+  TintImageUpload,
 } from "./types.js";
 
-export type { HeadingLevel, SelectionDirection, TintCommand, TintCommandAlias, TintToolbarItem } from "./types.js";
+export type { HeadingLevel, SelectionDirection, TintCommand, TintCommandAlias, TintToolbarItem, TintImageUpload } from "./types.js";
 
 type ResourceCommand = "link" | "image";
 type HistoryCommand = "undo" | "redo";
 type PendingResource = { name: ResourceCommand; start: number; end: number; direction: SelectionDirection };
 
-const defaultToolbar = "bold italic | h1 h2 h3 | bulletList orderedList blockquote | code codeBlock | link image | undo redo";
+const defaultToolbar = "bold italic | h1 h2 h3 | bulletList taskList orderedList blockquote | code codeBlock | link image | undo redo";
 const mobileWidth = "(width < 640px)";
 const nativeFocusgroup = "focusGroup" in HTMLElement.prototype;
 const aliases = new Map<string, TintCommand>([
@@ -88,6 +89,9 @@ export class TintEditor extends HTMLElement {
   #composition?: { active: boolean };
   #committed = "";
   #buttons: HTMLButtonElement[] = [];
+  #uploadSequence = 0;
+  /** Optional host-owned image upload hook for pasted and dropped image files. */
+  declare imageUpload?: TintImageUpload;
 
   constructor() {
     super();
@@ -117,6 +121,14 @@ export class TintEditor extends HTMLElement {
     this.#textarea.addEventListener("select", () => this.#selectionChanged());
     this.#textarea.addEventListener("selectionchange", () => this.#selectionChanged());
     this.#textarea.addEventListener("keydown", (event) => this.#shortcut(event));
+    this.#textarea.addEventListener("paste", (event) => this.#paste(event));
+    this.#textarea.addEventListener("dragover", (event) => {
+      if (this.#canEdit && !event.defaultPrevented && this.imageUpload
+        && [...(event.dataTransfer?.items ?? [])].some((item) => item.kind === "file" && item.type.startsWith("image/"))) {
+        event.preventDefault();
+      }
+    });
+    this.#textarea.addEventListener("drop", (event) => this.#drop(event));
     this.#root.addEventListener("focusout", (event) => {
       const { relatedTarget } = event as FocusEvent;
       if (this.#movingFullscreen || (this.#fullscreen.open && !relatedTarget)) return;
@@ -235,6 +247,7 @@ export class TintEditor extends HTMLElement {
   reportValidity() { return this.#internals.reportValidity(); }
 
   formResetCallback() {
+    this.#uploadSequence++;
     this.#dirty = false;
     this.#clearHistory();
     this.#load(this.defaultValue);
@@ -525,6 +538,16 @@ export class TintEditor extends HTMLElement {
   }
 
   #shortcut(event: KeyboardEvent) {
+    if (event.defaultPrevented) return;
+    if (event.key === "Enter" && !event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey
+      && !event.isComposing && event.keyCode !== 229 && this.#canEdit && !this.#dialog.open) {
+      const edit = smartEnter(this.#snapshot());
+      if (edit) {
+        event.preventDefault();
+        this.#replace(edit.text, edit);
+        return;
+      }
+    }
     if (event.defaultPrevented || !this.#canEdit || this.#dialog.open || event.isComposing
       || this.#composition?.active || !(event.metaKey || event.ctrlKey) || event.altKey) return;
     const key = event.key.toLowerCase();
@@ -535,6 +558,81 @@ export class TintEditor extends HTMLElement {
     if (!name) return;
     event.preventDefault();
     this.exec(name);
+  }
+
+  #paste(event: ClipboardEvent) {
+    if (event.defaultPrevented || !this.#canEdit || this.#dialog.open) return;
+    const data = event.clipboardData;
+    if (!data) return;
+    const file = [...data.files].find((item) => item.type.startsWith("image/"));
+    if (file && this.imageUpload) {
+      event.preventDefault();
+      void this.#uploadImage(file);
+      return;
+    }
+    const text = data.getData("text/plain").trim();
+    const snapshot = this.#snapshot();
+    if (snapshot.selectionStart === snapshot.selectionEnd || /\s/.test(text) || !/^(?:https?:\/\/|mailto:)/i.test(text)) return;
+    const url = destination(text, false);
+    if (!url) return;
+    event.preventDefault();
+    const edit = pasteLink(snapshot, url);
+    this.#replace(edit.text, edit);
+  }
+
+  #drop(event: DragEvent) {
+    if (event.defaultPrevented || !this.#canEdit || this.#dialog.open || !this.imageUpload) return;
+    const file = [...(event.dataTransfer?.files ?? [])].find((item) => item.type.startsWith("image/"));
+    if (!file) return;
+    // Prevent the browser from navigating to an image even when it cannot
+    // expose a caret inside the textarea through the shadow boundary.
+    event.preventDefault();
+    const doc = this.ownerDocument as Document & {
+      caretPositionFromPoint?: (x: number, y: number, options?: { shadowRoots?: ShadowRoot[] }) => { offsetNode: Node; offset: number } | null;
+      caretRangeFromPoint?: (x: number, y: number) => Range | null;
+    };
+    const caret = doc.caretPositionFromPoint?.(event.clientX, event.clientY, { shadowRoots: [this.#root] })
+      ?? (() => {
+        const range = doc.caretRangeFromPoint?.(event.clientX, event.clientY);
+        return range ? { offsetNode: range.startContainer, offset: range.startOffset } : null;
+      })();
+    if (caret?.offsetNode === this.#textarea) {
+      const point = Math.max(0, Math.min(this.value.length, caret.offset));
+      this.setSelectionRange(point, point);
+    } else {
+      // Textarea caret APIs commonly retarget to the host. Preserve the
+      // current selection rather than replacing it with a drop-derived range.
+      this.setSelectionRange(this.selectionStart, this.selectionStart);
+    }
+    void this.#uploadImage(file);
+  }
+
+  async #uploadImage(file: File) {
+    const upload = this.imageUpload;
+    if (!upload || !this.#canEdit || this.#dialog.open) return;
+    const snapshot = this.#snapshot();
+    const range: ReplacementRange = {
+      start: snapshot.selectionStart,
+      end: snapshot.selectionEnd,
+      direction: snapshot.selectionDirection,
+    };
+    const sequence = ++this.#uploadSequence;
+    try {
+      const url = await upload(file);
+      if (sequence !== this.#uploadSequence || !this.#canEdit || this.#dialog.open
+        || this.value !== snapshot.value || this.selectionStart !== snapshot.selectionStart
+        || this.selectionEnd !== snapshot.selectionEnd) return;
+      if (url == null || (typeof url !== "string" && !(url instanceof URL))) {
+        throw new TypeError("Image upload must return a valid HTTP(S) URL.");
+      }
+      const safeUrl = destination(url, true);
+      if (!safeUrl) throw new TypeError("Image upload must return a valid HTTP(S) URL.");
+      this.#replace(resourceMarkup(safeUrl, file.name, true), range, false);
+    } catch (error) {
+      if (sequence === this.#uploadSequence) {
+        this.dispatchEvent(new CustomEvent("imageuploaderror", { detail: error, bubbles: true, composed: true }));
+      }
+    }
   }
 
   #openResource(name: ResourceCommand) {
@@ -587,10 +685,10 @@ export class TintEditor extends HTMLElement {
     selectStart,
     selectEnd,
     selectDirection = direction,
-  }: ReplacementRange = {}) {
+  }: ReplacementRange = {}, focus = true) {
     const before = this.#snapshot();
     text = text.replace(/\r\n?/g, "\n");
-    this.focus({ preventScroll: true });
+    if (focus) this.focus({ preventScroll: true });
     if (text !== before.value.slice(start, end)) this.#textarea.setRangeText(text, start, end, "end");
     this.#textarea.setSelectionRange(selectStart ?? start + text.length, selectEnd ?? start + text.length, selectDirection);
     const after = this.#snapshot();
@@ -620,6 +718,16 @@ export class TintEditor extends HTMLElement {
   }
 
   #beforeInput(event: InputEvent) {
+    if (!event.defaultPrevented && this.#canEdit && !this.#dialog.open
+      && event.inputType === "insertParagraph"
+      && event.cancelable && !event.isComposing && !this.#composition?.active) {
+      const edit = smartEnter(this.#snapshot());
+      if (edit) {
+        event.preventDefault();
+        this.#replace(edit.text, edit);
+        return;
+      }
+    }
     const command = historyCommands.get(event.inputType);
     if (command && event.cancelable && !event.defaultPrevented) {
       event.preventDefault();

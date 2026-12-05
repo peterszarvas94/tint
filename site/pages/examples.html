@@ -9,6 +9,9 @@
         <section class="example" id="{{.Slug}}">
           <h1>{{.Title}}</h1>
           <p class="lede">{{.Description}}</p>
+          {{if .HTML}}
+          <div class="demo-panel example-preview">{{.HTML}}</div>
+          {{end}}
           <h2 id="code">Code</h2>
           {{template "code" .Source}}
           <p class="hint">

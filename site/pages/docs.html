@@ -26,7 +26,7 @@
   <table>
     <thead><tr><th scope="col">File</th><th scope="col">Size (gzip)</th><th scope="col">What</th></tr></thead>
     <tbody>
-      <tr><td><a href="/tint-editor.js"><code>tint-editor.js</code></a></td><td>~11 kB</td><td>ES module with the element, CSS, and editing engine.</td></tr>
+      <tr><td><a href="/tint-editor.js"><code>tint-editor.js</code></a></td><td>~13 kB</td><td>ES module with the element, CSS, and editing engine.</td></tr>
     </tbody>
   </table>
 </div>
@@ -34,7 +34,7 @@
 
 <h2 id="script-tag">Script tag</h2>
 <p>Add a module script to your page:</p>
-{{template "code" `<script type="module" src="https://cdn.jsdelivr.net/npm/tint-editor@0.1.1/tint-editor.js"></script>`}}
+{{template "code" `<script type="module" src="https://cdn.jsdelivr.net/npm/tint-editor@0.1.2/tint-editor.js"></script>`}}
 <p>Then add the element in the body:</p>
 {{template "code" `<label for="notes">Notes</label>
 <tint-editor id="notes" name="body"></tint-editor>`}}
@@ -49,13 +49,13 @@
 
 <h3 id="cdn">Versions and unpkg</h3>
 <p>Pin the version to keep the same build. The module is also available on unpkg:</p>
-{{template "code" `<script type="module" src="https://unpkg.com/tint-editor@0.1.1/tint-editor.js"></script>`}}
+{{template "code" `<script type="module" src="https://unpkg.com/tint-editor@0.1.2/tint-editor.js"></script>`}}
 
 <h2 id="import-map">ES module with an import map</h2>
 {{template "code" `<script type="importmap">
   {
     "imports": {
-      "tint-editor": "https://cdn.jsdelivr.net/npm/tint-editor@0.1.1/tint-editor.js"
+      "tint-editor": "https://cdn.jsdelivr.net/npm/tint-editor@0.1.2/tint-editor.js"
     }
   }
 </script>
@@ -65,7 +65,7 @@
 <div class="callout">Place the import map before any module that imports Tint.</div>
 
 <h2 id="self-host">Self-hosting the file</h2>
-{{template "code" `curl -LO https://cdn.jsdelivr.net/npm/tint-editor@0.1.1/tint-editor.js`}}
+{{template "code" `curl -LO https://cdn.jsdelivr.net/npm/tint-editor@0.1.2/tint-editor.js`}}
 <p>Serve the file with your site and use its URL in the script tag or import map.</p>
 
 <h2 id="npm">npm and bundlers</h2>
@@ -154,6 +154,7 @@ editor.toolbar = null; // Restore the default`}}
   </table>
 </div>
 <p><kbd>Ctrl</kbd> + <kbd>Y</kbd> also redoes an edit. Use the arrow keys to move between toolbar buttons and <kbd>Esc</kbd> to dismiss a URL dialog.</p>
+<p>Press <kbd>Enter</kbd> to continue a list or quote. Numbered lists advance by one, and new tasks start unchecked. Press <kbd>Enter</kbd> on an empty item to exit.</p>
 {{end}}
 
 {{define "doc/mobile"}}
@@ -189,6 +190,30 @@ editor.toolbar = null; // Restore the default`}}
 
 {{define "doc/integrations"}}
 <p>Tint exposes <code>value</code> and ordinary input events for reactive bindings. Inside a form, it submits as a named field.</p>
+<h2 id="image-uploads">Paste or drop an image</h2>
+<p>Set <code>imageUpload</code> on an editor to accept image files. Your app handles authentication, validates and stores the file, and returns a URL. Tint inserts the Markdown image reference.</p>
+{{template "code" `<label for="notes">Notes</label>
+<tint-editor id="notes"></tint-editor>
+<p id="upload-status" role="status"></p>
+
+<script type="module">
+const editor = document.querySelector("#notes");
+const statusMessage = document.querySelector("#upload-status");
+editor.imageUpload = async (file) => {
+  statusMessage.textContent = "";
+  const body = new FormData();
+  body.append("image", file);
+  const response = await fetch("/uploads", { method: "POST", body });
+  if (!response.ok) throw new Error("Upload failed.");
+  return (await response.json()).url;
+};
+editor.addEventListener("imageuploaderror", () => {
+  statusMessage.textContent = "Could not insert the image.";
+});
+</script>`}}
+<p><code>/uploads</code> is your own endpoint. Without a callback, Tint does not upload pasted or dropped files. The Image toolbar button accepts a URL in either case.</p>
+<p>Paste or drop one image at a time. If you change the text or selection before the upload finishes, Tint leaves the draft alone.</p>
+<h2 id="demos">Integration demos</h2>
 <ul>
   <li><a href="/demos/script-tag">Script tag</a> — save a draft with a native HTML form.</li>
   <li><a href="/demos/datastar">Datastar</a> — bind Markdown to a signal, submit it with POST, and receive the response over SSE.</li>
@@ -234,6 +259,7 @@ editor.toolbar = null; // Restore the default`}}
     <tbody>
       <tr><th scope="row"><code>value</code>, <code>defaultValue</code></th><td>Current Markdown and reset value, respectively.</td></tr>
       <tr><th scope="row"><code>toolbar</code></th><td>Reads the current commands and separators. Assign a string, array, or <code>null</code>.</td></tr>
+      <tr><th scope="row"><code>imageUpload</code></th><td>Optional callback receiving an image <code>File</code> and returning a URL or promise. See <a href="/docs/integrations#image-uploads">image uploads</a>.</td></tr>
       <tr><th scope="row"><code>mobileFullscreen</code></th><td>Reflects the <code>mobile-fullscreen</code> attribute.</td></tr>
       <tr><th scope="row"><code>selectionStart</code>, <code>selectionEnd</code>, <code>selectionDirection</code></th><td>Read selection offsets and direction from the textarea.</td></tr>
       <tr><th scope="row"><code>name</code>, <code>readOnly</code>, <code>required</code>, <code>disabled</code>, <code>placeholder</code>, <code>rows</code></th><td>Reflected field settings.</td></tr>
@@ -270,7 +296,7 @@ editor.toolbar = null; // Restore the default`}}
     <tbody>
       <tr><th scope="row"><code>bold</code>, <code>italic</code></th><td>Toggle inline emphasis.</td></tr>
       <tr><th scope="row"><code>h1</code>–<code>h6</code></th><td>Toggle an ATX heading.</td></tr>
-      <tr><th scope="row"><code>bulletList</code>, <code>orderedList</code>, <code>blockquote</code></th><td>Format lines as a list or quote. <code>quote</code> aliases <code>blockquote</code>.</td></tr>
+      <tr><th scope="row"><code>bulletList</code>, <code>orderedList</code>, <code>taskList</code>, <code>blockquote</code></th><td>Format lines as bullets, numbered items, tasks, or quotes. <code>quote</code> aliases <code>blockquote</code>.</td></tr>
       <tr><th scope="row"><code>code</code>, <code>codeBlock</code></th><td>Toggle inline or fenced code.</td></tr>
       <tr><th scope="row"><code>link</code>, <code>image</code></th><td>Open a URL dialog or insert directly when given a URL. <code>makeLink</code> aliases <code>link</code>.</td></tr>
       <tr><th scope="row"><code>undo</code>, <code>redo</code></th><td>Restore text and selection from Tint’s edit history.</td></tr>
@@ -282,6 +308,7 @@ editor.toolbar = null; // Restore the default`}}
 editor.exec("makeLink", "https://example.com");
 editor.insertImage("/photo.jpg", "A caption for the photo");`}}
 <p>Links allow HTTP(S), relative URLs, and <code>mailto:</code>. Images allow HTTP(S) and relative URLs.</p>
+<p>Select text and paste an HTTP(S) or <code>mailto:</code> URL to link it. Inside an inline link, this updates its destination. With no selection, the URL stays plain text.</p>
 <h2 id="shortcuts">Keyboard shortcuts</h2>
 <p>From the textarea, use <kbd>Ctrl</kbd>/<kbd>⌘</kbd> with <kbd>B</kbd>, <kbd>I</kbd>, or <kbd>K</kbd> for Bold, Italic, and Link. Use the arrow keys to navigate toolbar buttons.</p>
 {{end}}

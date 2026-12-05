@@ -27,6 +27,7 @@ export const commands: Record<TintCommand, Command> = {
   h5: headingCommand(5),
   h6: headingCommand(6),
   bulletList: adaptedCommand("Bulleted list", "bullet-list", (state) => toggleLines(state, "bullet")),
+  taskList: { label: "Task list", edit: taskList, active: taskListActive },
   orderedList: adaptedCommand("Numbered list", "numbered-list", (state) => toggleLines(state, "ordered")),
   blockquote: adaptedCommand("Block quote", "quote", (state) => toggleLines(state, "quote")),
   code: { label: "Inline code", edit: inlineCode, active: inlineCodeRange },
@@ -51,6 +52,110 @@ export function activeCommands(textarea: SelectedMarkdown): Record<TintCommand, 
       : command.active ? Boolean(command.active(textarea))
       : command.format !== undefined && formats.includes(command.format),
   ])) as Record<TintCommand, boolean>;
+}
+
+const taskMarker = /^([ \t]*(?:[-+*]|\d+[.)])[ \t]+)\[([ xX])\](?:[ \t]+|$)/;
+
+function taskListActive({ value, selectionStart }: SelectedMarkdown) {
+  const start = lineStart(value, selectionStart);
+  return taskMarker.test(value.slice(start, lineEnd(value, selectionStart)));
+}
+
+function taskList({ value, selectionStart, selectionEnd }: SelectedMarkdown): MarkdownEdit {
+  const start = lineStart(value, selectionStart);
+  const end = selectionEnd > start && value[selectionEnd - 1] === "\n"
+    ? selectionEnd - 1
+    : lineEnd(value, selectionEnd);
+  const lines = value.slice(start, end).split("\n");
+  const matches = lines.map((line) => taskMarker.exec(line));
+  const remove = matches.every(Boolean);
+  const edits = lines.map((line, index) => {
+    const match = matches[index];
+    if (remove && match) return line.replace(taskMarker, "$1");
+    if (!remove && !match) {
+      const marker = /^([ \t]*)([-+*]|\d+[.)])\s+/.exec(line);
+      return marker ? `${marker[1]}${marker[2]} [ ] ${line.slice(marker[0].length)}` : `${line.match(/^[ \t]*/)?.[0] ?? ""}- [ ] ${line.trimStart()}`;
+    }
+    return line;
+  });
+  const text = edits.join("\n");
+  return {
+    text,
+    start,
+    end,
+    selectStart: shiftLinePosition(selectionStart, start, lines, edits),
+    selectEnd: shiftLinePosition(selectionEnd, start, lines, edits),
+  };
+}
+
+function shiftLinePosition(position: number, start: number, original: string[], edited: string[]) {
+  let oldStart = start;
+  let newStart = start;
+  for (const [index, line] of original.entries()) {
+    if (position <= oldStart + line.length) {
+      return newStart + Math.max(0, position - oldStart + edited[index].length - line.length);
+    }
+    oldStart += line.length + 1;
+    newStart += edited[index].length + 1;
+  }
+  return position + newStart - oldStart;
+}
+
+// Intercept Enter only for a list item or quote outside a fenced block.
+export function smartEnter(state: SelectedMarkdown): MarkdownEdit | undefined {
+  const { value, selectionStart, selectionEnd } = state;
+  if (selectionStart !== selectionEnd) return;
+  const start = lineStart(value, selectionStart);
+  const end = lineEnd(value, selectionStart);
+  const line = value.slice(start, end);
+  const quote = /^([ \t]*(?:>[ \t]*)+)/.exec(line);
+  const marker = /^([ \t]*)([-+*]|\d+[.)])([ \t]+)(?:\[([ xX])\][ \t]+)?/.exec(line);
+  const prefix = quote?.[0] ?? marker?.[0];
+  if (!prefix || insideFence(value, start)) return;
+  const contentStart = start + prefix.length;
+  if (selectionStart < contentStart) return;
+  if (quote && !line.slice(prefix.length).trim()) {
+    return { text: "", start, end: start + prefix.length, selectStart: start, selectEnd: start };
+  }
+  if (marker && !line.slice(prefix.length).trim()) {
+    return { text: "", start, end: start + prefix.length, selectStart: start, selectEnd: start };
+  }
+  const next = quote
+    ? prefix
+    : marker![4] !== undefined
+      ? `${marker![1]}${incrementListMarker(marker![2])} [ ] `
+      : incrementListMarker(marker![0]);
+  const left = value.slice(start, selectionStart);
+  const right = value.slice(selectionStart, end);
+  return {
+    text: `${left}\n${next}${right}`,
+    start,
+    end,
+    selectStart: start + left.length + 1 + next.length,
+    selectEnd: start + left.length + 1 + next.length,
+  };
+}
+
+function incrementListMarker(marker: string) {
+  return marker.replace(/^([ \t]*)(\d+)([.)])/, (_all, indent, number, punctuation) =>
+    `${indent}${Number(number) + 1}${punctuation}`);
+}
+
+function insideFence(value: string, offset: number) {
+  let fence: { character: string; length: number } | undefined;
+  const preceding = value.slice(0, offset);
+  for (const line of preceding.split("\n")) {
+    const match = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+    if (!match) continue;
+    const [, marker, tail] = match;
+    if (!fence) {
+      if (marker[0] === "`" && tail.includes("`")) continue;
+      fence = { character: marker[0], length: marker.length };
+    } else if (marker[0] === fence.character && marker.length >= fence.length && !tail.trim()) {
+      fence = undefined;
+    }
+  }
+  return Boolean(fence);
 }
 
 function lineStart(value: string, offset: number) {
@@ -186,4 +291,56 @@ export function destination(url: string | URL, image: boolean) {
 export function resourceMarkup(url: string, label: string, image: boolean) {
   const text = label.replace(/\r\n?|\n/g, " ").replace(/[\\[\]*_`<>&!]/g, "\\$&");
   return `${image ? "!" : ""}[${text}](${url})`;
+}
+
+export function pasteLink(state: SelectedMarkdown, url: string): MarkdownEdit {
+  const { value, selectionStart, selectionEnd } = state;
+  const start = lineStart(value, selectionStart);
+  const line = value.slice(start, lineEnd(value, selectionEnd));
+  // Skip escaped punctuation and keep track of balanced brackets in link labels.
+  const brackets: number[] = [];
+  for (const token of line.matchAll(/\\[!-\/:-@[-`{-~]|[[\]]/g)) {
+    if (token[0] === "[") {
+      brackets.push(token.index);
+      continue;
+    }
+    if (token[0] !== "]") continue;
+    const open = brackets.pop();
+    const labelEnd = start + token.index;
+    if (open === undefined || start + open > selectionStart
+      || line[token.index + 1] !== "(" || line[open - 1] === "!") continue;
+    const target = linkTarget(line, token.index + 2);
+    if (!target) continue;
+    const inLabel = start + open < selectionStart && selectionEnd <= labelEnd;
+    const wholeLink = selectionStart === start + open && selectionEnd === start + target.close + 1;
+    if (!inLabel && !wholeLink) continue;
+    const caret = start + target.close + 1 + url.length - (target.end - target.start);
+    return {
+      text: url, start: start + target.start, end: start + target.end,
+      selectStart: caret, selectEnd: caret,
+    };
+  }
+  return { text: resourceMarkup(url, value.slice(selectionStart, selectionEnd), false) };
+}
+
+function linkTarget(line: string, offset: number) {
+  const start = offset + (/^[ \t]*/.exec(line.slice(offset))?.[0].length ?? 0);
+  let end = start;
+  if (line[start] === "<") {
+    const target = /^<(?:\\[<>\\]|[^<>\n])*>/.exec(line.slice(start));
+    if (!target) return;
+    end += target[0].length;
+  } else {
+    let depth = 0;
+    for (; end < line.length; end++) {
+      const character = line[end];
+      if (/\s/.test(character) || (character === ")" && depth === 0)) break;
+      if (character === "\\" && /[()\\]/.test(line[end + 1] ?? "")) end++;
+      else if (character === "(") depth++;
+      else if (character === ")") depth--;
+    }
+    if (depth !== 0) return;
+  }
+  const tail = /^(?:[ \t]+(?:"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|\((?:\\.|[^()\\\n])*\)))?[ \t]*\)/.exec(line.slice(end));
+  if (tail) return { start, end, close: end + tail[0].length - 1 };
 }
