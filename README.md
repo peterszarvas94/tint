@@ -33,11 +33,19 @@ JavaScript. When setting defaults in HTML, escape attribute content as usual.
   button order and groups; `toolbar="none"` hides it. In JavaScript, assign a
   string, a flat array with `"|"` separators, or `null` to restore the default.
 - `exec(name, url?)` runs a command. Names: `bold`, `italic`, `h1`–`h6`,
-  `bulletList`, `orderedList`, `blockquote` (`quote`), `code`, `codeBlock`,
+  `bulletList`, `orderedList`, `taskList`, `blockquote` (`quote`), `code`, `codeBlock`,
   `link` (`makeLink`), `image`, `undo`, `redo`. `link` and `image` open a URL
   dialog if no URL is passed. Use `insertImage(url, alt)` to specify alt text
   directly. Relative URLs work; absolute URLs use HTTP(S) or, for links,
   `mailto:`. Ctrl/⌘+B, Ctrl/⌘+I and Ctrl/⌘+K work from the textarea.
+- Press Enter in a list or quote to continue it. New tasks are unchecked;
+  Enter on an empty item exits. To make a link, select its label and paste
+  an HTTP(S) or `mailto:` URL. Selecting text in an inline link updates its
+  destination. With no selection, the URL is pasted as ordinary text.
+- Set `editor.imageUpload` to a function that receives a pasted or dropped
+  image `File` and returns its URL (or a promise for it). Tint inserts Markdown;
+  your app handles storage, validation, and permissions. Without the callback,
+  Tint doesn't upload files. Listen for `imageuploaderror` to show a failure.
 - `focus()`, `selectionStart`, `selectionEnd`, `selectionDirection`,
   `setSelectionRange(start, end, direction?)`, `getSelectedText()`,
   `insertText(text)`, and `isActive(name, { level }?)` support external controls.

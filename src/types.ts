@@ -2,10 +2,13 @@ export type HeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
 
 export type TintCommand = "bold" | "italic" | `h${HeadingLevel}`
   | "bulletList" | "orderedList" | "blockquote" | "code" | "codeBlock"
-  | "link" | "image" | "undo" | "redo";
+  | "taskList" | "link" | "image" | "undo" | "redo";
 
 export type TintCommandAlias = "quote" | "makeLink";
 export type TintToolbarItem = TintCommand | TintCommandAlias | "|";
+
+/** Upload an image pasted or dropped into the editor; return its public URL. */
+export type TintImageUpload = (file: File) => string | URL | Promise<string | URL>;
 
 export type SelectionDirection = "forward" | "backward" | "none";
 

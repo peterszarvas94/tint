@@ -1,0 +1,64 @@
+<form id="comment-form" action="/api/demos/render" method="post">
+  <label class="editor-label" for="comment-body">Comment <span>(up to 280 characters)</span></label>
+  <tint-editor id="comment-body" name="body" required rows="5"
+    toolbar="bold italic | link | bulletList taskList"
+    placeholder="Write a comment…"></tint-editor>
+  <div class="actions">
+    <button class="btn btn--primary" type="submit">Preview comment</button>
+    <output id="comment-count" for="comment-body" aria-live="polite">0 / 280</output>
+  </div>
+  <p id="comment-error" class="hint" role="status"></p>
+</form>
+<section aria-labelledby="comment-preview-title">
+  <h2 id="comment-preview-title">Preview</h2>
+  <div id="comment-result" class="demo-result" aria-live="polite"></div>
+</section>
+
+<script type="module">
+  const form = document.querySelector("#comment-form");
+  const editor = document.querySelector("#comment-body");
+  const count = document.querySelector("#comment-count");
+  const result = document.querySelector("#comment-result");
+  const error = document.querySelector("#comment-error");
+
+  const length = (value) => [...value].length;
+  const updateCount = () => {
+    count.value = `${length(editor.value)} / 280`;
+    count.textContent = count.value;
+  };
+  editor.addEventListener("input", () => {
+    updateCount();
+    error.textContent = "";
+  });
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const submitted = editor.value;
+    if (length(submitted) > 280) {
+      error.textContent = "Keep your comment to 280 characters or fewer.";
+      editor.focus();
+      return;
+    }
+    error.textContent = "";
+    const button = form.querySelector('[type="submit"]');
+    button.disabled = true;
+    try {
+      const response = await fetch(form.action, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=UTF-8" },
+        body: submitted,
+      });
+      if (!response.ok) throw new Error("Could not preview comment.");
+      const markup = await response.text();
+      result.innerHTML = markup;
+      if (editor.value === submitted) {
+        form.reset();
+        updateCount();
+      }
+    } catch (error) {
+      document.querySelector("#comment-error").textContent = "Could not preview. Try again.";
+    } finally {
+      button.disabled = false;
+    }
+  });
+</script>

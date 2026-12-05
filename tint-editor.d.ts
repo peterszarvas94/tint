@@ -35,14 +35,18 @@ The core text manipulation algorithms, selection handling logic, and approach
 to markdown formatting were extracted and adapted from GitHub's implementation.
 */
 type HeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
-type TintCommand = "bold" | "italic" | `h${HeadingLevel}` | "bulletList" | "orderedList" | "blockquote" | "code" | "codeBlock" | "link" | "image" | "undo" | "redo";
+type TintCommand = "bold" | "italic" | `h${HeadingLevel}` | "bulletList" | "orderedList" | "blockquote" | "code" | "codeBlock" | "taskList" | "link" | "image" | "undo" | "redo";
 type TintCommandAlias = "quote" | "makeLink";
 type TintToolbarItem = TintCommand | TintCommandAlias | "|";
+/** Upload an image pasted or dropped into the editor; return its public URL. */
+type TintImageUpload = (file: File) => string | URL | Promise<string | URL>;
 type SelectionDirection = "forward" | "backward" | "none";
 export declare class TintEditor extends HTMLElement {
   #private;
   static formAssociated: boolean;
   static observedAttributes: string[];
+  /** Optional host-owned image upload hook for pasted and dropped image files. */
+  imageUpload?: TintImageUpload;
   constructor();
   connectedCallback(): void;
   disconnectedCallback(): void;
@@ -97,4 +101,4 @@ declare global {
     "tint-editor": TintEditor;
   }
 }
-export type { HeadingLevel, SelectionDirection, TintCommand, TintCommandAlias, TintToolbarItem };
+export type { HeadingLevel, SelectionDirection, TintCommand, TintCommandAlias, TintImageUpload, TintToolbarItem };
