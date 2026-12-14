@@ -317,8 +317,11 @@ func main() {
 	mux.HandleFunc("GET /docs/{slug}", docHandler(view))
 	mux.HandleFunc("GET /examples/{slug}", exampleHandler(view, false))
 	mux.HandleFunc("GET /demos/{slug}", exampleHandler(view, true))
-	images := &imageStore{}
-	mux.Handle("POST /api/upload", http.NewCrossOriginProtection().Handler(http.HandlerFunc(images.upload)))
+	images := newImageStore()
+	protection := http.NewCrossOriginProtection()
+	mux.Handle("POST /api/demos/session", protection.Handler(http.HandlerFunc(images.start)))
+	mux.Handle("POST /api/demos/session/{session}/end", protection.Handler(http.HandlerFunc(images.end)))
+	mux.Handle("POST /api/upload", protection.Handler(http.HandlerFunc(images.upload)))
 	mux.HandleFunc("GET /uploads/{id}", images.serve)
 	mux.HandleFunc("POST /api/demos/render", renderDemoMarkdown)
 	mux.HandleFunc("POST /api/datastar/save", saveDatastar)

@@ -320,8 +320,20 @@ editor.setup({ theme: {
 <p id="inline"><strong>By default, Tint embeds local images as base64 data URLs.</strong> When you pick, paste or drop a file, Tint stores the image directly in the Markdown, like <code>![Map](data:image/png;base64,…)</code>. Tint doesn’t upload the file. If you enter an image URL, Tint uses it as is.</p>
 <h2 id="uploads">Upload files instead</h2>
 <p>The <a href="/demos/htmx">live demos</a> use <code>onImageUpload</code> to upload each file and insert a short URL like <code>![Map](/uploads/map.png)</code>. Open <strong>Rendered</strong> to see the image.</p>
-<p>Demo uploads accept PNG, JPEG, GIF and WebP files up to 8 MB. Links last up to an hour.</p>
-{{template "code" uploadScript}}
+<p>Each demo page has its own session. Refreshing or leaving the page clears your draft and uploads. The server keeps images in memory for up to an hour. Use PNG, JPEG, GIF or WebP files up to 8 MB.</p>
+{{template "code" `const editor =
+  document.querySelector("tint-editor");
+
+editor.onImageUpload = async (file) => {
+  const res = await fetch("/uploads", {
+    method: "POST",
+    body: file,
+  });
+  if (!res.ok) {
+    throw new Error("Upload failed.");
+  }
+  return (await res.json()).url;
+};`}}
 <p>Use your own endpoint or storage SDK. Return a relative or HTTP(S) URL as a string, a <code>URL</code> object or a promise for either.</p>
 <p>You can also use <code>editor.setup({ onImageUpload })</code>. The original <code>imageUpload</code> property is an alias. Set <code>editor.onImageUpload = null</code> to restore the base64 default.</p>
 <h2 id="plugin">Image plugin</h2>
