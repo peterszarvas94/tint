@@ -1,0 +1,330 @@
+{
+  "properties": [
+    {
+      "name": "TintEditor.defaultLabels",
+      "description": "Built-in translation keys and English fallback text."
+    },
+    {
+      "name": "imageUpload",
+      "description": "Alias for onImageUpload, retained for existing integrations."
+    },
+    {
+      "name": "value",
+      "description": "Current Markdown. Assigning a new value clears undo history."
+    },
+    {
+      "name": "defaultValue",
+      "description": "Initial Markdown and form reset value."
+    },
+    {
+      "name": "name",
+      "description": "Field name used in FormData."
+    },
+    {
+      "name": "disabled",
+      "description": "Prevent interaction and omit this field from submission."
+    },
+    {
+      "name": "readOnly",
+      "description": "Allow selection and search but prevent edits."
+    },
+    {
+      "name": "required",
+      "description": "Require a nonempty value for submission."
+    },
+    {
+      "name": "placeholder",
+      "description": "Hint shown in the empty textarea."
+    },
+    {
+      "name": "rows",
+      "description": "Visible textarea rows before resizing."
+    },
+    {
+      "name": "mobileFullscreen",
+      "description": "Opt into full-screen editing on narrow touchscreens."
+    },
+    {
+      "name": "onImageUpload",
+      "description": "Return the URL to insert for a local image, or set null to inline files."
+    },
+    {
+      "name": "form",
+      "description": "Associated form, if any."
+    },
+    {
+      "name": "labels",
+      "description": "Associated HTML labels."
+    },
+    {
+      "name": "validity",
+      "description": "Current constraint validation flags."
+    },
+    {
+      "name": "validationMessage",
+      "description": "Current validation error, or an empty string."
+    },
+    {
+      "name": "willValidate",
+      "description": "Whether the editor participates in constraint validation."
+    },
+    {
+      "name": "plugins",
+      "description": "Plugin switches. Use -name to disable a plugin or none to start with none."
+    },
+    {
+      "name": "shortcuts",
+      "description": "Set to none to disable shortcuts. Editing keys still work."
+    },
+    {
+      "name": "theme",
+      "description": "Pin a color scheme or inherit it from the surrounding page."
+    },
+    {
+      "name": "bubbleMenu",
+      "description": "Layout for the floating selection toolbar."
+    },
+    {
+      "name": "toolbar",
+      "description": "Visible commands and separators. Assign a string, array, or null to reset."
+    },
+    {
+      "name": "options",
+      "description": "Apply per-editor settings; may also be assigned before the element upgrades."
+    },
+    {
+      "name": "t",
+      "description": "Translate a label with optional placeholder values."
+    },
+    {
+      "name": "selectionStart",
+      "description": "First selected offset, or caret position."
+    },
+    {
+      "name": "selectionEnd",
+      "description": "Offset immediately after the selection."
+    },
+    {
+      "name": "selectionDirection",
+      "description": "Direction of the current selection."
+    },
+    {
+      "name": "canUndo",
+      "description": "Whether history has a previous edit."
+    },
+    {
+      "name": "canRedo",
+      "description": "Whether history has an undone edit to replay."
+    }
+  ],
+  "methods": [
+    {
+      "name": "setCustomValidity(message)",
+      "description": "Set a custom form error. Pass an empty string to clear it."
+    },
+    {
+      "name": "checkValidity()",
+      "description": "Check constraints without opening a browser message."
+    },
+    {
+      "name": "reportValidity()",
+      "description": "Ask the browser to show any validation error."
+    },
+    {
+      "name": "getPlugins()",
+      "description": "Names of currently active plugins."
+    },
+    {
+      "name": "getPlugin(name)",
+      "description": "Access an active plugin's API. Extend TintPluginMap to type custom APIs."
+    },
+    {
+      "name": "getShortcuts()",
+      "description": "Active keyboard bindings by command name."
+    },
+    {
+      "name": "setup(options?)",
+      "description": "Merge per-editor configuration over the page defaults."
+    },
+    {
+      "name": "getMarkdown()",
+      "description": "Read the current source."
+    },
+    {
+      "name": "setMarkdown(markdown)",
+      "description": "Replace the current source without firing input or change."
+    },
+    {
+      "name": "focus(options?)",
+      "description": "Focus the textarea, opening mobile editing when needed."
+    },
+    {
+      "name": "setSelectionRange(start, end, direction?)",
+      "description": "Select a source range or place the caret."
+    },
+    {
+      "name": "getSelectedText()",
+      "description": "Read selected Markdown."
+    },
+    {
+      "name": "isActive(name, { level }?)",
+      "description": "Check the active state of a command at the selection."
+    },
+    {
+      "name": "insertText(text)",
+      "description": "Replace the selection with text as one undoable edit."
+    },
+    {
+      "name": "insertImage(url, alt?)",
+      "description": "Insert image Markdown through the active image plugin."
+    },
+    {
+      "name": "exec(name, arg?)",
+      "description": "Run a command. Link and image open their dialogs when no URL is given."
+    }
+  ],
+  "exports": [
+    {
+      "name": "tint.definePlugin(plugin)",
+      "description": "Register or replace a named plugin on the page."
+    },
+    {
+      "name": "tint.undefinePlugin(name)",
+      "description": "Remove a registration and restore any built-in with the same name."
+    },
+    {
+      "name": "tint.getDefinedPlugins()",
+      "description": "List the available page plugins, including disabled ones."
+    },
+    {
+      "name": "tint.setup(options?)",
+      "description": "Page defaults; an editor's setup and HTML attributes take precedence."
+    },
+    {
+      "name": "tint.formatShortcut(shortcut)",
+      "description": "Format a binding for the current platform, e.g. Ctrl+B or ⌘B."
+    }
+  ],
+  "resource": [
+    {
+      "name": "openDialog()",
+      "description": "Insert a reference or edit the one at the caret."
+    },
+    {
+      "name": "closeDialog()",
+      "description": "Cancel the current dialog."
+    }
+  ],
+  "image": [
+    {
+      "name": "insertImage(url, alt?)",
+      "description": "Insert an existing URL, without uploading."
+    },
+    {
+      "name": "insertImageFile(file)",
+      "description": "Upload or inline a file and insert it if the selection is still current."
+    },
+    {
+      "name": "setUpload(handler)",
+      "description": "Override the upload handler for this activation."
+    },
+    {
+      "name": "unsetUpload()",
+      "description": "Revert to the editor setting."
+    },
+    {
+      "name": "getUpload()",
+      "description": "Read the effective handler, or null for inline images."
+    }
+  ],
+  "link": [
+    {
+      "name": "insertLink(url, text?)",
+      "description": "Insert a link at the selection."
+    }
+  ],
+  "mobileFullscreen": [
+    {
+      "name": "open(options?)",
+      "description": "Focus the editor in full screen on a narrow touchscreen."
+    },
+    {
+      "name": "close()",
+      "description": "Return to the preview."
+    },
+    {
+      "name": "isOpen()",
+      "description": "Check whether the full-screen dialog is open."
+    }
+  ],
+  "bubbleMenu": [
+    {
+      "name": "hide()",
+      "description": "Dismiss the selection toolbar."
+    },
+    {
+      "name": "isOpen()",
+      "description": "Check whether the selection toolbar is visible."
+    }
+  ],
+  "find": [
+    {
+      "name": "open(query?)",
+      "description": "Open the search bar, initially using the selected text."
+    },
+    {
+      "name": "close()",
+      "description": "Dismiss the search bar."
+    },
+    {
+      "name": "toggle()",
+      "description": "Show or dismiss the search bar."
+    },
+    {
+      "name": "next()",
+      "description": "Select the next match, wrapping at the end."
+    },
+    {
+      "name": "previous()",
+      "description": "Select the previous match."
+    },
+    {
+      "name": "replace(text?)",
+      "description": "Replace the current match and advance."
+    },
+    {
+      "name": "replaceAll(text?)",
+      "description": "Replace every match in a single undo step. Returns the number changed."
+    }
+  ],
+  "setup": [
+    {
+      "name": "labels",
+      "description": "Translation overrides. A null entry restores the inherited label."
+    },
+    {
+      "name": "icons",
+      "description": "Named icons, as trusted SVG or image markup."
+    },
+    {
+      "name": "theme",
+      "description": "CSS tokens by camelCase name."
+    },
+    {
+      "name": "shortcuts",
+      "description": "Command bindings. Use [] to remove bindings or null to inherit."
+    },
+    {
+      "name": "buttons",
+      "description": "Custom toolbar actions keyed by command name."
+    },
+    {
+      "name": "plugins",
+      "description": "Enable, disable or replace a plugin by name."
+    },
+    {
+      "name": "onImageUpload",
+      "description": "Handle local images in the app. Pass null to restore inline images."
+    }
+  ]
+}

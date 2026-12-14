@@ -1,0 +1,39 @@
+<tint-editor id="draft" aria-label="Draft" rows="7" mobile-fullscreen
+  bubble-menu="bold italic strike code | link"
+  toolbar="bold italic strike | h2 | bulletList taskList orderedList indent outdent | blockquote code | horizontalRule clearFormatting | link image | find | undo redo"
+  value="## Release notes
+
+- [x] Update the guide
+- [ ] Add a screenshot
+
+Read the [guide](/docs) before publishing."></tint-editor>
+
+<fieldset class="row plugin-settings">
+  <legend>Enabled plugins</legend>
+</fieldset>
+
+<script type="module">
+  await customElements.whenDefined("tint-editor");
+  const editor = document.querySelector("#draft");
+  const settings = document.querySelector(".plugin-settings");
+  const labels = {
+    inlineFormatting: "Formatting", headings: "Headings",
+    lists: "Lists", blockquote: "Quotes", history: "History",
+    image: "Images", link: "Links",
+    horizontalRule: "Rules", clearFormatting: "Clear formatting",
+    find: "Find and replace", bubbleMenu: "Selection toolbar",
+    statusBar: "Status bar", mobileFullscreen: "Mobile fullscreen",
+  };
+  for (const name of editor.getPlugins()) {
+    const label = document.createElement("label");
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.name = name;
+    input.checked = true;
+    input.addEventListener("change", () => {
+      editor.setup({ plugins: { [name]: input.checked } });
+    });
+    label.append(input, labels[name] ?? name);
+    settings.append(label);
+  }
+</script>

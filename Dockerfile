@@ -10,7 +10,8 @@ RUN apk add --no-cache curl
 WORKDIR /app
 COPY --from=build /out/tint-site ./tint-site
 COPY site/ ./site/
-COPY index.html tint-editor.js ./
+COPY src/vendor/markdown-actions/LICENSE ./src/vendor/markdown-actions/LICENSE
+COPY index.html tint-editor.js tint-editor.iife.js ./
 USER 10001:10001
 EXPOSE 3000
 ENTRYPOINT ["./tint-site"]

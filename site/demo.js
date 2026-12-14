@@ -1,5 +1,3 @@
-import "../tint-editor.js";
-
 const form = document.querySelector("[data-draft]");
 const editor = form.querySelector("tint-editor");
 const status = form.querySelector('[role="status"]');

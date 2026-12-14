@@ -26,14 +26,14 @@
         }
       }
     </script>
-    <link rel="modulepreload" href="/tint-editor.js" />
+    {{if ne .Slug "script-tag"}}<link rel="modulepreload" href="/tint-editor.js" />{{end}}
     <link rel="modulepreload" href="/site/vendor/datastar.js" />
     <link rel="modulepreload" href="/site/site.js" />
     <link rel="stylesheet" href="/site/shared/site.css" />
     <link rel="stylesheet" href="/site/tint.css" />
     <!-- The one module entry point: the editor first, so Datastar finds it defined -->
     <script type="module">
-      import "tint-editor";
+      {{if ne .Slug "script-tag"}}import "tint-editor";{{end}}
       import "datastar";
       import "site";
       {{if eq .Active "demo"}}import "demos";{{end}}
@@ -73,7 +73,7 @@
 {{define "foot"}}
     <footer class="site-footer">
       <p>
-        Tint · Formatting adapted from <a href="https://github.com/panphora/markdown-actions" target="_blank" rel="noopener noreferrer">markdown-actions</a>
+        Tint · <a href="/docs/credits">Credits &amp; licenses</a>
         · <a href="https://github.com/peterszarvas94/tint" target="_blank" rel="noopener noreferrer">Source on GitHub</a>
         · <a href="https://www.npmjs.com/package/tint-editor" target="_blank" rel="noopener noreferrer">npm</a>
       </p>

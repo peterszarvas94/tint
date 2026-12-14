@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"flag"
 	"html/template"
 	"log"
@@ -19,7 +20,9 @@ var guide = []page{
 	{Slug: "install", Title: "Installation", Group: "Getting started"},
 	{Slug: "usage", Title: "First editor", Group: "Getting started"},
 	{Slug: "setup", Title: "Configuration", Group: "Getting started"},
+	{Slug: "plugins", Title: "Plugins", Group: "Features"},
 	{Slug: "content", Title: "Content", Group: "Features"},
+	{Slug: "uploads", Title: "Image uploads", Group: "Features"},
 	{Slug: "forms", Title: "Forms & validation", Group: "Features"},
 	{Slug: "toolbar", Title: "Toolbar", Group: "Features"},
 	{Slug: "shortcuts", Title: "Keyboard shortcuts", Group: "Features"},
@@ -28,6 +31,7 @@ var guide = []page{
 	{Slug: "events", Title: "Events", Group: "Features"},
 	{Slug: "integrations", Title: "Framework integrations", Group: "Integration"},
 	{Slug: "browsers", Title: "Browser support", Group: "Integration"},
+	{Slug: "credits", Title: "Credits & licenses", Group: "About"},
 }
 
 var reference = []page{
@@ -45,6 +49,10 @@ var referenceSections = map[string][]navItem{
 		{Title: "readonly", Href: "#attr-readonly"},
 		{Title: "disabled", Href: "#attr-disabled"},
 		{Title: "toolbar", Href: "#attr-toolbar"},
+		{Title: "plugins", Href: "#attr-plugins"},
+		{Title: "bubble-menu", Href: "#attr-bubble-menu"},
+		{Title: "shortcuts", Href: "#attr-shortcuts"},
+		{Title: "theme", Href: "#attr-theme"},
 		{Title: "rows", Href: "#attr-rows"},
 		{Title: "placeholder", Href: "#attr-placeholder"},
 		{Title: "mobile-fullscreen", Href: "#attr-mobile-fullscreen"},
@@ -52,7 +60,9 @@ var referenceSections = map[string][]navItem{
 	"api": {
 		{Title: "Editor properties", Href: "#properties"},
 		{Title: "Editor methods", Href: "#methods"},
-		{Title: "Plugins and translations", Href: "#plugins"},
+		{Title: "Setup", Href: "#setup"},
+		{Title: "Plugin APIs", Href: "#plugins"},
+		{Title: "Translations", Href: "#translations"},
 		{Title: "Events", Href: "#events"},
 		{Title: "Package export", Href: "#package"},
 	},
@@ -67,6 +77,8 @@ var examples = []page{
 	{Slug: "basic", Title: "Basic editor", Description: "The smallest setup: one element with an initial Markdown value."},
 	{Slug: "form", Title: "Inside a form", Description: "The editor is form-associated: name, required, FormData and reset work like a native field."},
 	{Slug: "api", Title: "JavaScript API", Description: "Read a selection and run commands from your own controls."},
+	{Slug: "plugins", Title: "Built-in plugins", Description: "Select text to format it, search the draft or switch plugins on and off."},
+	{Slug: "setup", Title: "Custom controls", Description: "Use a custom button, shortcut and status message to review a draft."},
 	{Slug: "labels", Title: "Translated editor", Description: "Hungarian labels for the editor and a custom signature command."},
 	{Slug: "theme", Title: "Custom theme", Description: "Restyle the editor with --te-* CSS custom properties."},
 	{Slug: "toolbar", Title: "Toolbar layout", Description: "Pick the toolbar buttons and arrange them into groups."},
@@ -219,7 +231,7 @@ func exampleHandler(view *template.Template, live bool) http.HandlerFunc {
 				return
 			}
 			current := &example{page: item, Source: strings.TrimSpace(string(source))}
-			if slug == "comment" || slug == "labels" {
+			if slug == "comment" || slug == "labels" || slug == "plugins" || slug == "setup" || slug == "theme" {
 				current.HTML = template.HTML(current.Source)
 			}
 			if live {
@@ -262,11 +274,33 @@ func redirect(mux *http.ServeMux, from, to string) {
 func main() {
 	addr := flag.String("addr", ":4383", "HTTP listen address")
 	flag.Parse()
-	view := template.Must(template.New("site").Funcs(template.FuncMap{"formatSnippet": formatSnippet}).ParseGlob("site/pages/*.html"))
+	source, err := os.ReadFile("site/api.json")
+	if err != nil {
+		log.Fatal(err)
+	}
+	var api map[string][]struct{ Name, Description string }
+	if err := json.Unmarshal(source, &api); err != nil {
+		log.Fatal(err)
+	}
+	view := template.Must(template.New("site").Funcs(template.FuncMap{
+		"formatSnippet": formatSnippet,
+		"api":           func() any { return api },
+	}).ParseGlob("site/pages/*.html"))
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, _ *http.Request) { render(w, view, "home", pageData{}) })
 	mux.HandleFunc("GET /tint-editor.js", func(w http.ResponseWriter, r *http.Request) { http.ServeFile(w, r, "tint-editor.js") })
+	mux.HandleFunc("GET /tint-editor.iife.js", func(w http.ResponseWriter, r *http.Request) { http.ServeFile(w, r, "tint-editor.iife.js") })
 	mux.HandleFunc("GET /sample", func(w http.ResponseWriter, r *http.Request) { http.ServeFile(w, r, "index.html") })
+	for name, file := range map[string]string{
+		"markdown-actions": "src/vendor/markdown-actions/LICENSE",
+		"vanilia":          "site/LICENSE-vanilia",
+		"datastar":         "site/vendor/LICENSE-datastar",
+	} {
+		mux.HandleFunc("GET /licenses/"+name+".txt", func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+			http.ServeFile(w, r, file)
+		})
+	}
 	for _, file := range []string{"shared/site.css", "tint.css", "site.js", "tabs.js", "demo.js", "demos.js", "tint.svg", "vendor/datastar.js"} {
 		mux.HandleFunc("GET /site/"+file, func(w http.ResponseWriter, r *http.Request) { http.ServeFile(w, r, "site/"+file) })
 	}

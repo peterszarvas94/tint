@@ -35,12 +35,27 @@ The core text manipulation algorithms, selection handling logic, and approach
 to markdown formatting were extracted and adapted from GitHub's implementation.
 */
 type HeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
-type TintCommand = "bold" | "italic" | `h${HeadingLevel}` | "bulletList" | "orderedList" | "blockquote" | "code" | "codeBlock" | "taskList" | "link" | "image" | "undo" | "redo";
+type TintCommand = "bold" | "italic" | `h${HeadingLevel}` | "bulletList" | "orderedList" | "blockquote" | "code" | "codeBlock" | "taskList" | "link" | "image" | "undo" | "redo" | "strike" | "horizontalRule" | "clearFormatting" | "indent" | "outdent" | "find";
 type TintCommandAlias = "quote" | "makeLink";
 type TintToolbarItem = TintCommand | TintCommandAlias | "|" | (string & Record<never, never>);
-interface TintPluginCommand {
+type TintShortcut = string | readonly string[];
+type TintThemeName = "accent" | "accentText" | "surface" | "toolbar" | "border" | "text" | "radius" | "spacing" | "padding" | "font" | "fontUi" | "minHeight" | "maxHeight" | "buttonPressedBg" | "buttonPressedText" | "buttonPressedBorder" | "hoverBg" | "iconSize" | "highlightBg" | "highlightActiveBg";
+interface Control {
   label: string;
-  execute(editor: TintPluginEditor): boolean | void;
+  /** A named icon or trusted SVG / img markup from the host application. */
+  icon?: string;
+  text?: string;
+  dialog?: boolean;
+  allowReadOnly?: boolean;
+  isActive?(editor: TintEditor): boolean;
+  isEnabled?(editor: TintEditor): boolean;
+}
+interface TintButton extends Control {
+  shortcut?: TintShortcut;
+  run(editor: TintEditor, arg?: string | URL): boolean | void;
+}
+interface TintPluginCommand extends Control {
+  execute(editor: TintEditor, arg: string | URL | undefined, ctx: TintPluginContext): boolean | void;
 }
 interface TintPluginEditor {
   value: string;
@@ -48,85 +63,354 @@ interface TintPluginEditor {
   getSelectedText(): string;
   insertText(text: string): boolean;
 }
-interface TintPlugin {
+interface TintPluginContext {
+  readonly editor: TintEditor;
+  readonly root: ShadowRoot;
+  readonly surface: HTMLTextAreaElement;
+  readonly frame: HTMLElement;
+  readonly toolbar: HTMLElement;
+  readonly signal: AbortSignal;
+  readonly t: TintPluginEditor["t"];
+  isEditable(): boolean;
+  canInsert(): boolean;
+  replace(text: string, range?: ReplacementRange, focus?: boolean): boolean;
+  restoreHistory(action: "undo" | "redo"): boolean;
+  syncForm(): void;
+  commitChange(): void;
+  withInternalFocus(fn: () => void): void;
+  /** Publish a plugin-owned status bar item. Empty text removes it. */
+  setMetric(key: string, text: string): void;
+  /** Render a toolbar using this editor's current commands and settings. */
+  renderToolbar(bar: HTMLElement, layout: readonly string[]): void;
+}
+interface TintPluginInstance<Api = unknown> {
+  api?: Api;
+  destroy?(): void;
+  refresh?(): void;
+  reset?(): void;
+  contentChanged?(): void;
+  metricsChanged?(metrics: readonly string[]): void;
+  editableChanged?(): void;
+  focus?(options?: FocusOptions): boolean;
+  validationAnchor?(): HTMLElement | undefined;
+  blocksEditing?(): boolean;
+}
+interface TintPlugin<Api = unknown> {
+  name?: string;
+  defaultEnabled?: boolean;
   commands?: Record<string, TintPluginCommand>;
+  buttons?: Record<string, TintButton>;
+  icons?: Record<string, string>;
   labels?: TintLabelMap;
+  shortcuts?: Record<string, TintShortcut>;
+  onTab?(state: EditorSnapshot, backwards: boolean): MarkdownEdit | undefined;
+  onEnter?(state: EditorSnapshot): MarkdownEdit | undefined;
+  setup?(ctx: TintPluginContext): void | (() => void) | TintPluginInstance<Api>;
+}
+interface TintResourceApi {
+  /** Insert a reference or edit the one at the caret. */
+  openDialog(): boolean;
+  /** Cancel the current dialog. */
+  closeDialog(): void;
+}
+interface TintImageApi extends TintResourceApi {
+  /** Insert an existing URL, without uploading. */
+  insertImage(url: string | URL, alt?: string): boolean;
+  /** Upload or inline a file and insert it if the selection is still current. */
+  insertImageFile(file: File): Promise<boolean>;
+  /** Override the upload handler for this activation. */
+  setUpload(handler: TintImageUpload): void;
+  /** Revert to the editor setting. */
+  unsetUpload(): void;
+  /** Read the effective handler, or null for inline images. */
+  getUpload(): TintImageUpload | null;
+}
+interface TintLinkApi extends TintResourceApi {
+  /** Insert a link at the selection. */
+  insertLink(url: string | URL, text?: string): boolean;
+}
+interface TintFullscreenApi {
+  /** Focus the editor in full screen on a narrow touchscreen. */
+  open(options?: FocusOptions): void;
+  /** Return to the preview. */
+  close(): void;
+  /** Check whether the full-screen dialog is open. */
+  isOpen(): boolean;
+}
+interface TintBubbleMenuApi {
+  /** Dismiss the selection toolbar. */
+  hide(): void;
+  /** Check whether the selection toolbar is visible. */
+  isOpen(): boolean;
+}
+/** Extend this interface to type the API returned by getPlugin(). */
+interface TintPluginMap {
+  image: TintImageApi;
+  link: TintLinkApi;
+  mobileFullscreen: TintFullscreenApi;
+  find: TintFindApi;
+  bubbleMenu: TintBubbleMenuApi;
+}
+interface TintFindApi {
+  /** Open the search bar, initially using the selected text. */
+  open(query?: string): void;
+  /** Dismiss the search bar. */
+  close(): void;
+  /** Show or dismiss the search bar. */
+  toggle(): void;
+  /** Select the next match, wrapping at the end. */
+  next(): boolean;
+  /** Select the previous match. */
+  previous(): boolean;
+  /** Replace the current match and advance. */
+  replace(text?: string): boolean;
+  /** Replace every match in a single undo step. Returns the number changed. */
+  replaceAll(text?: string): number;
+}
+interface TintEditorDetail extends EditorSnapshot {
+  markdown: string;
+  words: number;
+  images: number;
+  active: Record<string, boolean>;
+  canUndo: boolean;
+  canRedo: boolean;
 }
 type TintLabel = string | ((vars: Record<string, string | number>) => string);
 type TintLabelMap = Partial<Record<TintLabelName, TintLabel | null>> & Record<string, TintLabel | null | undefined>;
-type TintLabelName = TintCommand | "insertLink" | "insertImage" | "formatting" | "formattingGroup" | "edit" | "markdown" | "done" | "insert" | "cancel" | "linkUrl" | "imageUrl" | "chooseFile" | "noFileChosen" | "orPasteUrl" | "altText" | "linkText" | "noTextYet" | "chooseImageFile" | "invalidLinkUrl" | "invalidImageUrl" | "invalidImageFile" | "uploadFailed" | "uploading" | "readingImage" | "invalidUploadUrl" | "valueMissing" | "editNamed" | "headingMark" | "imageUrlPlaceholder" | "altTextPlaceholder" | "linkUrlPlaceholder" | "linkTextPlaceholder";
+type TintLabelName = TintCommand | "insertLink" | "insertImage" | "formatting" | "formattingGroup" | "edit" | "markdown" | "done" | "insert" | "cancel" | "linkUrl" | "imageUrl" | "chooseFile" | "noFileChosen" | "orPasteUrl" | "altText" | "linkText" | "noTextYet" | "chooseImageFile" | "invalidLinkUrl" | "invalidImageUrl" | "invalidImageFile" | "uploadFailed" | "uploading" | "readingImage" | "invalidUploadUrl" | "valueMissing" | "editNamed" | "headingMark" | "imageUrlPlaceholder" | "altTextPlaceholder" | "linkUrlPlaceholder" | "linkTextPlaceholder" | "editImage" | "editLink" | "save" | "search" | "replaceWith" | "replace" | "replaceAll" | "next" | "previous" | "close" | "matches" | "noMatches" | "matchCase" | "word" | "words" | "oneImage" | "images" | "selectionMenu";
 type TintLabels = Record<string, string>;
 interface TintSetup {
+  /** Translation overrides. A null entry restores the inherited label. */
   labels?: TintLabelMap;
-  plugins?: Record<string, TintPlugin | null | undefined>;
+  /** Named icons, as trusted SVG or image markup. */
+  icons?: Record<string, string | null | undefined>;
+  /** CSS tokens by camelCase name. */
+  theme?: Partial<Record<TintThemeName, string | null>>;
+  /** Command bindings. Use [] to remove bindings or null to inherit. */
+  shortcuts?: Record<string, TintShortcut | null | undefined>;
+  /** Custom toolbar actions keyed by command name. */
+  buttons?: Record<string, TintButton | null | undefined>;
+  /** Enable, disable or replace a plugin by name. */
+  plugins?: Record<string, TintPlugin | boolean | null | undefined>;
+  /** Handle local images in the app. Pass null to restore inline images. */
+  onImageUpload?: TintImageUpload | null;
 }
-/** Upload a picked, pasted or dropped image and return its public URL. */
+/** Return a relative or HTTP(S) URL for a picked, pasted or dropped image. */
 type TintImageUpload = (file: File) => string | URL | Promise<string | URL>;
 type SelectionDirection = "forward" | "backward" | "none";
+interface SelectedMarkdown {
+  value: string;
+  selectionStart: number;
+  selectionEnd: number;
+}
+interface EditorSnapshot extends SelectedMarkdown {
+  selectionDirection: SelectionDirection;
+}
+interface ReplacementRange {
+  start?: number;
+  end?: number;
+  direction?: SelectionDirection;
+  selectStart?: number;
+  selectEnd?: number;
+  selectDirection?: SelectionDirection;
+}
+interface MarkdownEdit extends ReplacementRange {
+  text: string;
+}
+/** Format a binding for the current platform, e.g. Ctrl+B or ⌘B. */
+export declare function formatShortcut(shortcut: string): string;
+type NamedPlugin = TintPlugin & {
+  name: string;
+};
+/** Original settings, before page and editor overrides. */
+export declare const defaults: Readonly<{
+  labels: Readonly<Record<string, string>>;
+  icons: Readonly<Record<string, string>>;
+  shortcuts: Readonly<Record<string, readonly string[]>>;
+  plugins: Readonly<{
+    [k: string]: boolean;
+  }>;
+  toolbar: "bold italic | h1 h2 h3 | bulletList taskList orderedList blockquote | code codeBlock | link image | undo redo";
+  bubbleMenu: "bold italic strike code | link";
+}>;
+/** Built-in keys for discovering configuration options. */
+export declare const names: Readonly<{
+  labels: readonly string[];
+  icons: readonly string[];
+  commands: readonly string[];
+  shortcuts: readonly string[];
+  plugins: readonly string[];
+  theme: readonly ["accent", "accentText", "surface", "toolbar", "border", "text", "radius", "spacing", "padding", "font", "fontUi", "minHeight", "maxHeight", "buttonPressedBg", "buttonPressedText", "buttonPressedBorder", "hoverBg", "iconSize", "highlightBg", "highlightActiveBg"];
+}>;
+/** Register or replace a named plugin on the page. */
+export declare function definePlugin(plugin: NamedPlugin): void;
+/** Remove a registration and restore any built-in with the same name. */
+export declare function undefinePlugin(name: string): void;
+/** List the available page plugins, including disabled ones. */
+export declare function getDefinedPlugins(): string[];
+/** Page defaults; an editor's setup and HTML attributes take precedence. */
+export declare function setup(options?: TintSetup): void;
+export declare const tint: {
+  definePlugin: typeof definePlugin;
+  undefinePlugin: typeof undefinePlugin;
+  getDefinedPlugins: typeof getDefinedPlugins;
+  setup: typeof setup;
+  defaults: Readonly<{
+    labels: Readonly<Record<string, string>>;
+    icons: Readonly<Record<string, string>>;
+    shortcuts: Readonly<Record<string, readonly string[]>>;
+    plugins: Readonly<{
+      [k: string]: boolean;
+    }>;
+    toolbar: "bold italic | h1 h2 h3 | bulletList taskList orderedList blockquote | code codeBlock | link image | undo redo";
+    bubbleMenu: "bold italic strike code | link";
+  }>;
+  names: Readonly<{
+    labels: readonly string[];
+    icons: readonly string[];
+    commands: readonly string[];
+    shortcuts: readonly string[];
+    plugins: readonly string[];
+    theme: readonly ["accent", "accentText", "surface", "toolbar", "border", "text", "radius", "spacing", "padding", "font", "fontUi", "minHeight", "maxHeight", "buttonPressedBg", "buttonPressedText", "buttonPressedBorder", "hoverBg", "iconSize", "highlightBg", "highlightActiveBg"];
+  }>;
+  formatShortcut: typeof formatShortcut;
+};
 export declare class TintEditor extends HTMLElement {
   #private;
   /** Built-in translation keys and English fallback text. */
   static get defaultLabels(): Readonly<TintLabels>;
   static formAssociated: boolean;
   static observedAttributes: string[];
-  /** Optional host-owned upload hook for picked, pasted and dropped images. */
-  imageUpload?: TintImageUpload;
+  /** Alias for onImageUpload, retained for existing integrations. */
+  get imageUpload(): TintImageUpload | undefined;
+  set imageUpload(handler: TintImageUpload | undefined);
   constructor();
   connectedCallback(): void;
   disconnectedCallback(): void;
   attributeChangedCallback(name: string, previous: string | null, next: string | null): void;
+  /** Current Markdown. Assigning a new value clears undo history. */
   get value(): string;
   set value(value: string | null | undefined);
+  /** Initial Markdown and form reset value. */
   get defaultValue(): string;
   set defaultValue(value: string | null | undefined);
+  /** Field name used in FormData. */
   get name(): string;
   set name(value: string);
+  /** Prevent interaction and omit this field from submission. */
   get disabled(): boolean;
   set disabled(value: boolean);
+  /** Allow selection and search but prevent edits. */
   get readOnly(): boolean;
   set readOnly(value: boolean);
+  /** Require a nonempty value for submission. */
   get required(): boolean;
   set required(value: boolean);
+  /** Hint shown in the empty textarea. */
   get placeholder(): string;
   set placeholder(value: string);
+  /** Visible textarea rows before resizing. */
   get rows(): number;
   set rows(value: number);
+  /** Opt into full-screen editing on narrow touchscreens. */
   get mobileFullscreen(): boolean;
   set mobileFullscreen(value: boolean);
+  /** Return the URL to insert for a local image, or set null to inline files. */
+  get onImageUpload(): TintImageUpload | null;
+  set onImageUpload(handler: TintImageUpload | null | undefined);
+  /** Associated form, if any. */
   get form(): HTMLFormElement | null;
+  /** Associated HTML labels. */
   get labels(): NodeListOf<HTMLLabelElement>;
+  /** Current constraint validation flags. */
   get validity(): ValidityState;
+  /** Current validation error, or an empty string. */
   get validationMessage(): string;
+  /** Whether the editor participates in constraint validation. */
   get willValidate(): boolean;
+  /** Set a custom form error. Pass an empty string to clear it. */
+  setCustomValidity(message: string): void;
+  /** Check constraints without opening a browser message. */
   checkValidity(): boolean;
+  /** Ask the browser to show any validation error. */
   reportValidity(): boolean;
   formResetCallback(): void;
   formStateRestoreCallback(state: string | File | FormData | null): void;
   formDisabledCallback(disabled: boolean): void;
+  /** Plugin switches. Use -name to disable a plugin or none to start with none. */
+  get plugins(): string;
+  set plugins(value: string | null);
+  /** Names of currently active plugins. */
+  getPlugins(): string[];
+  /** Access an active plugin's API. Extend TintPluginMap to type custom APIs. */
+  getPlugin<K extends string>(name: K): (K extends keyof TintPluginMap ? TintPluginMap[K] : unknown) | undefined;
+  /** Active keyboard bindings by command name. */
+  getShortcuts(): Record<string, string[]>;
+  /** Set to none to disable shortcuts. Editing keys still work. */
+  get shortcuts(): string;
+  set shortcuts(value: string | null);
+  /** Pin a color scheme or inherit it from the surrounding page. */
+  get theme(): "auto" | "light" | "dark";
+  set theme(value: "auto" | "light" | "dark" | null);
+  /** Layout for the floating selection toolbar. */
+  get bubbleMenu(): string[];
+  set bubbleMenu(value: string | readonly TintToolbarItem[] | null | undefined);
+  /** Visible commands and separators. Assign a string, array, or null to reset. */
   get toolbar(): string[];
   set toolbar(layout: string | readonly TintToolbarItem[] | null | undefined);
+  /** Merge per-editor configuration over the page defaults. */
   setup(options?: TintSetup): void;
   /** Apply per-editor settings; may also be assigned before the element upgrades. */
   set options(options: TintSetup);
+  /** Translate a label with optional placeholder values. */
   get t(): (name: TintLabelName | (string & Record<never, never>), vars?: Record<string, string | number>) => string;
+  /** Read the current source. */
   getMarkdown(): string;
+  /** Replace the current source without firing input or change. */
   setMarkdown(markdown: string | null | undefined): void;
+  /** Focus the textarea, opening mobile editing when needed. */
   focus(options?: FocusOptions): void;
+  /** First selected offset, or caret position. */
   get selectionStart(): number;
+  /** Offset immediately after the selection. */
   get selectionEnd(): number;
+  /** Direction of the current selection. */
   get selectionDirection(): SelectionDirection;
+  /** Select a source range or place the caret. */
   setSelectionRange(start: number, end: number, direction?: SelectionDirection): void;
+  /** Read selected Markdown. */
   getSelectedText(): string;
-  isActive(name: TintCommand | TintCommandAlias | "heading", { level }?: {
+  /** Check the active state of a command at the selection. */
+  isActive(name: string, { level }?: {
     level?: HeadingLevel;
   }): boolean;
+  /** Replace the selection with text as one undoable edit. */
   insertText(text: string | null | undefined): boolean;
+  /** Insert image Markdown through the active image plugin. */
   insertImage(url: string | URL, alt?: string): boolean;
+  /** Run a command. Link and image open their dialogs when no URL is given. */
   exec(name: TintCommand | TintCommandAlias | (string & Record<never, never>), arg?: string | URL): boolean;
+  /** Whether history has a previous edit. */
+  get canUndo(): boolean;
+  /** Whether history has an undone edit to replay. */
+  get canRedo(): boolean;
+}
+interface TintEvents {
+  editorupdate: CustomEvent<TintEditorDetail>;
+  "te:update": CustomEvent<TintEditorDetail>;
+  imageuploaderror: CustomEvent<unknown>;
+}
+export interface TintEditor {
+  addEventListener<K extends keyof TintEvents>(type: K, listener: (this: TintEditor, event: TintEvents[K]) => void, options?: boolean | AddEventListenerOptions): void;
+  addEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: TintEditor, event: HTMLElementEventMap[K]) => void, options?: boolean | AddEventListenerOptions): void;
+  addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+  removeEventListener<K extends keyof TintEvents>(type: K, listener: (this: TintEditor, event: TintEvents[K]) => void, options?: boolean | EventListenerOptions): void;
+  removeEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: TintEditor, event: HTMLElementEventMap[K]) => void, options?: boolean | EventListenerOptions): void;
+  removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
 }
 declare global {
   interface HTMLElementTagNameMap {
     "tint-editor": TintEditor;
   }
 }
-export type { HeadingLevel, SelectionDirection, TintCommand, TintCommandAlias, TintImageUpload, TintLabelMap, TintLabelName, TintLabels, TintPlugin, TintPluginCommand, TintPluginEditor, TintSetup, TintToolbarItem };
+export { type EditorSnapshot, type HeadingLevel, type MarkdownEdit, type ReplacementRange, type SelectedMarkdown, type SelectionDirection, type TintBubbleMenuApi, type TintButton, type TintCommand, type TintCommandAlias, type TintEditorDetail, type TintFindApi, type TintFullscreenApi, type TintImageApi, type TintImageUpload, type TintLabel, type TintLabelMap, type TintLabelName, type TintLabels, type TintLinkApi, type TintPlugin, type TintPluginCommand, type TintPluginContext, type TintPluginEditor, type TintPluginInstance, type TintPluginMap, type TintResourceApi, type TintSetup, type TintShortcut, type TintThemeName, type TintToolbarItem, tint as default };

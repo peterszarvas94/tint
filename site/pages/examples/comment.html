@@ -1,6 +1,6 @@
 <form id="comment-form" action="/api/demos/render" method="post">
   <label class="editor-label" for="comment-body">Comment <span>(up to 280 characters)</span></label>
-  <tint-editor id="comment-body" name="body" required rows="5"
+  <tint-editor id="comment-body" name="body" required rows="5" plugins="-statusBar"
     toolbar="bold italic | link | bulletList taskList"
     placeholder="Write a comment…"></tint-editor>
   <div class="actions">
@@ -24,7 +24,7 @@
   const length = (value) => [...value].length;
   const updateCount = () => {
     count.value = `${length(editor.value)} / 280`;
-    count.textContent = count.value;
+    editor.setCustomValidity(length(editor.value) > 280 ? "Use 280 characters or fewer." : "");
   };
   editor.addEventListener("input", () => {
     updateCount();
@@ -34,11 +34,6 @@
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const submitted = editor.value;
-    if (length(submitted) > 280) {
-      error.textContent = "Keep your comment to 280 characters or fewer.";
-      editor.focus();
-      return;
-    }
     error.textContent = "";
     const button = form.querySelector('[type="submit"]');
     button.disabled = true;
