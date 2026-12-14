@@ -229,9 +229,10 @@ Replacing the value from JavaScript or resetting the form starts a new history.
 Run `go run ./cmd/site` from the repository root for the website. It serves
 the docs, framework-free examples, and live Datastar, htmx, Alpine.js, and
 plain HTML demos. The Datastar and htmx demos render submitted Markdown on the
-Go server with Goldmark. The site uses `site/uploads.js` to post image files
-directly to `/api/upload`. The Go server keeps up to 40 images (64 MiB total)
-in memory. Links expire after an hour or earlier on eviction or restart.
+Go server with Goldmark. Each page keeps drafts in memory and starts a separate
+server session on the first upload. Refreshing or leaving the page resets the
+demo and ends its session. The Go server keeps up to 40 images (64 MiB total)
+in memory and expires sessions after an hour if the browser disappears.
 The installed editor does not need the Go server.
 
 ### Shared website design
