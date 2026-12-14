@@ -171,9 +171,15 @@ and `TintPluginMap` for the TypeScript contracts.
 
 ## Image uploads
 
-Tint passes the selected, pasted or dropped `File` to your callback. Your app
-handles validation, permissions and storage. Return a relative or HTTP(S) URL
-as a string, a `URL` or a promise for either.
+**By default, Tint embeds local images as base64 data URLs.** Picking, pasting
+or dropping a file puts the image directly in the Markdown, for example
+`![Map](data:image/png;base64,…)`. Tint sends no upload request. Existing
+image URLs are used as supplied.
+
+The live demos use `onImageUpload` to upload files and insert short URLs
+instead. To do the same, set a callback that accepts a `File` and returns a
+relative or HTTP(S) URL as a string, a `URL` or a promise for either.
+Your app handles validation, permissions and storage.
 
 ```js
 const editor = document.querySelector("tint-editor");
@@ -192,9 +198,8 @@ or returns an invalid URL, Tint fires `imageuploaderror` with the error in
 `event.detail` and leaves the Markdown alone.
 
 You can also use `editor.setup({ onImageUpload })`. The original `imageUpload`
-property is an alias for the same handler. With no handler (or after setting
-it to `null`), Tint embeds local files as data URLs. Existing image URLs
-bypass the handler.
+property is an alias for the same handler. Set `editor.onImageUpload = null`
+to restore the base64 default.
 
 For a custom picker, use `await editor.getPlugin("image")?.insertImageFile(file)`.
 The image plugin also exposes `insertImage(url, alt)`, `openDialog()`,
@@ -224,7 +229,10 @@ Replacing the value from JavaScript or resetting the form starts a new history.
 Run `go run ./cmd/site` from the repository root for the website. It serves
 the docs, framework-free examples, and live Datastar, htmx, Alpine.js, and
 plain HTML demos. The Datastar and htmx demos render submitted Markdown on the
-Go server with Goldmark. The installed editor does not need the Go server.
+Go server with Goldmark. The site uses `site/uploads.js` to post image files
+directly to `/api/upload`. The Go server keeps up to 40 images (64 MiB total)
+in memory. Links expire after an hour or earlier on eviction or restart.
+The installed editor does not need the Go server.
 
 ### Shared website design
 

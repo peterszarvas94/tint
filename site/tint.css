@@ -38,7 +38,7 @@ tint-editor {
   }
 }
 
-[data-rendered-markdown] {
+[data-rendered-markdown], .example-preview .result, .demo-result {
   overflow-wrap: anywhere;
 
   & img {
