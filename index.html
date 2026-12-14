@@ -8,13 +8,15 @@
     <link rel="icon" href="./site/tint.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="./site/shared/site.css" />
     <link rel="stylesheet" href="./site/tint.css" />
-    <script type="module" src="./site/demo.js"></script>
+    <script defer src="./tint-editor.iife.js"></script>
+    <script defer src="./site/uploads.js"></script>
+    <script defer src="./site/demo.js"></script>
   </head>
   <body>
     <main class="container">
       <section class="demo prose">
         <h1>Tint</h1>
-        <p class="lede">Save a draft in this browser, then reload to keep editing.</p>
+        <p class="lede">Drafts stay in this browser. <a href="/docs/uploads">Image uploads</a> are temporary.</p>
         <div class="example-preview">
           <form method="post" data-draft>
             <label for="draft">Markdown</label>

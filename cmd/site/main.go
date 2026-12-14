@@ -282,9 +282,14 @@ func main() {
 	if err := json.Unmarshal(source, &api); err != nil {
 		log.Fatal(err)
 	}
+	uploads, err := os.ReadFile("site/uploads.js")
+	if err != nil {
+		log.Fatal(err)
+	}
 	view := template.Must(template.New("site").Funcs(template.FuncMap{
 		"formatSnippet": formatSnippet,
 		"api":           func() any { return api },
+		"uploadScript":  func() string { return strings.TrimSpace(string(uploads)) },
 	}).ParseGlob("site/pages/*.html"))
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, _ *http.Request) { render(w, view, "home", pageData{}) })
@@ -301,7 +306,7 @@ func main() {
 			http.ServeFile(w, r, file)
 		})
 	}
-	for _, file := range []string{"shared/site.css", "tint.css", "site.js", "tabs.js", "demo.js", "demos.js", "tint.svg", "vendor/datastar.js"} {
+	for _, file := range []string{"shared/site.css", "tint.css", "site.js", "tabs.js", "demo.js", "demos.js", "uploads.js", "tint.svg", "vendor/datastar.js"} {
 		mux.HandleFunc("GET /site/"+file, func(w http.ResponseWriter, r *http.Request) { http.ServeFile(w, r, "site/"+file) })
 	}
 	for _, section := range [][2]string{{"/docs", "/docs/install"}, {"/reference", "/docs/attributes"}, {"/examples", "/examples/basic"}, {"/demos", "/demos/script-tag"}} {
@@ -312,6 +317,9 @@ func main() {
 	mux.HandleFunc("GET /docs/{slug}", docHandler(view))
 	mux.HandleFunc("GET /examples/{slug}", exampleHandler(view, false))
 	mux.HandleFunc("GET /demos/{slug}", exampleHandler(view, true))
+	images := &imageStore{}
+	mux.Handle("POST /api/upload", http.NewCrossOriginProtection().Handler(http.HandlerFunc(images.upload)))
+	mux.HandleFunc("GET /uploads/{id}", images.serve)
 	mux.HandleFunc("POST /api/demos/render", renderDemoMarkdown)
 	mux.HandleFunc("POST /api/datastar/save", saveDatastar)
 	mux.HandleFunc("POST /api/htmx/save", saveHtmx)

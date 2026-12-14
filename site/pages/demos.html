@@ -35,6 +35,8 @@
                 <h2>Browser script</h2>
                 {{template "code" .Client}}
                 {{end}}
+                <h2>Image uploads</h2>
+                {{template "code" uploadScript}}
                 {{if .Server}}
                 <h2 id="server">Server</h2>
                   <p>The Go handler behind it, straight from <code>cmd/site/integrations.go</code>:</p>
@@ -44,8 +46,7 @@
             </section>
           </site-tabs>
           <p class="hint">
-            The editor runs the code shown in the Code tab, with the <a href="/docs/install">setup from the guide</a>.
-            See <a href="/examples">generic examples</a> for framework-free snippets.{{if .Client}} <a href="/sample">Open the standalone sample.</a>{{end}}
+            <a href="/docs/uploads">Image uploads</a> are temporary.{{if .Client}} <a href="/sample">Open the standalone sample.</a>{{end}}
           </p>
         </section>
         {{end}}

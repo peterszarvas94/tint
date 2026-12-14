@@ -53,5 +53,9 @@ for (const demo of document.querySelectorAll("[data-demo]")) {
   }
 
   tabs.addEventListener("tabchange", update);
+  // A dropped image can finish uploading after the user opens Rendered.
+  editor.addEventListener("input", () => {
+    if (!panel.hidden) update();
+  });
   if (!panel.hidden) window.addEventListener("load", update, { once: true });
 }

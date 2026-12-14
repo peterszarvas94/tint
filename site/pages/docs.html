@@ -113,7 +113,7 @@ const editor = document.querySelector("#notes");
 editor.setup({ shortcuts: { strike: [] } });
 editor.setup({ labels: { bold: defaults.labels.bold } });
 console.log(names.plugins, names.theme);`}}
-<p>The <code>plugins</code> attribute takes precedence over setup. For uploads, <code>null</code> turns on inline images. See <a href="/docs/api#setup">all settings</a> and <a href="/examples/setup">custom controls</a>.</p>
+<p>The <code>plugins</code> attribute takes precedence over setup. Set <a href="/docs/uploads"><code>onImageUpload</code></a> to <code>null</code> to restore the default base64 data URLs. See <a href="/docs/api#setup">all settings</a> and <a href="/examples/setup">custom controls</a>.</p>
 {{end}}
 
 {{define "doc/content"}}
@@ -161,7 +161,7 @@ editor.value = "# Restored draft";`}}
   <li><code>lists</code>: bulleted, numbered and task lists, including continuation on Enter.</li>
   <li><code>blockquote</code>: quotes and continuation on Enter.</li>
   <li><code>link</code>: insert links, paste over a selection or drop a URL.</li>
-  <li><code>image</code>: insert by URL, pick a file, paste or drop an image. See <a href="/docs/uploads">Image uploads</a>.</li>
+  <li><code>image</code>: insert by URL or embed local files as base64 data URLs by default. To upload files instead, set <a href="/docs/uploads"><code>onImageUpload</code></a>.</li>
   <li><code>history</code>: undo and redo controls and commands.</li>
   <li><code>horizontalRule</code> and <code>clearFormatting</code>: insert a rule or remove formatting.</li>
   <li><code>find</code>: highlight, navigate and replace literal matches.</li>
@@ -317,25 +317,13 @@ editor.setup({ theme: {
 {{end}}
 
 {{define "doc/uploads"}}
-<p>When someone picks, pastes or drops an image, Tint passes the <code>File</code> to <code>onImageUpload</code>. Your app stores the image and returns its URL.</p>
-{{template "code" `const editor =
-  document.querySelector("tint-editor");
-
-editor.onImageUpload = async (file) => {
-  const body = new FormData();
-  body.append("file", file);
-  const res = await fetch("/uploads", {
-    method: "POST",
-    body,
-  });
-  if (!res.ok) {
-    throw new Error("Upload failed.");
-  }
-  return (await res.json()).url;
-};`}}
+<p id="inline"><strong>By default, Tint embeds local images as base64 data URLs.</strong> When you pick, paste or drop a file, Tint stores the image directly in the Markdown, like <code>![Map](data:image/png;base64,…)</code>. Tint doesn’t upload the file. If you enter an image URL, Tint uses it as is.</p>
+<h2 id="uploads">Upload files instead</h2>
+<p>The <a href="/demos/htmx">live demos</a> use <code>onImageUpload</code> to upload each file and insert a short URL like <code>![Map](/uploads/map.png)</code>. Open <strong>Rendered</strong> to see the image.</p>
+<p>Demo uploads accept PNG, JPEG, GIF and WebP files up to 8 MB. Links last up to an hour.</p>
+{{template "code" uploadScript}}
 <p>Use your own endpoint or storage SDK. Return a relative or HTTP(S) URL as a string, a <code>URL</code> object or a promise for either.</p>
-<p>With alt text <strong>Map</strong>, <code>/uploads/map.png</code> becomes <code>![Map](/uploads/map.png)</code>.</p>
-<p>You can also use <code>editor.setup({ onImageUpload })</code>. The original <code>imageUpload</code> property is an alias.</p>
+<p>You can also use <code>editor.setup({ onImageUpload })</code>. The original <code>imageUpload</code> property is an alias. Set <code>editor.onImageUpload = null</code> to restore the base64 default.</p>
 <h2 id="plugin">Image plugin</h2>
 <p>Use <code>plugins="-image"</code> to disable image insertion, including paste and drop. For your own picker, pass a <code>File</code> to the active <a href="/docs/plugins">plugin</a>.</p>
 {{template "code" `const image = editor.getPlugin("image");
@@ -344,8 +332,6 @@ await image?.insertImageFile(file);`}}
 <h2 id="errors">Upload errors</h2>
 <p>If the handler throws, rejects or returns an invalid URL, Tint fires <code>imageuploaderror</code> with the error in <code>event.detail</code>. The draft stays intact.</p>
 <p>Paste or drop one image at a time. The status bar shows progress and errors. Tint skips insertion if the text or selection changes during the upload.</p>
-<h2 id="inline">Without a handler</h2>
-<p>Tint embeds local images as data URLs. Set <code>editor.onImageUpload = null</code> to restore this behavior. An image entered by URL or dragged from a website uses its address directly.</p>
 {{end}}
 
 {{define "doc/integrations"}}
