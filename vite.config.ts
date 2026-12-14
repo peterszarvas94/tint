@@ -7,7 +7,8 @@ export default defineConfig({
   pack: {
     entry: { "tint-editor": "src/tint-editor.ts" },
     platform: "browser",
-    format: "esm",
+    format: { esm: {}, iife: { dts: false } },
+    globalName: "Tint",
     target: "es2022",
     dts: true,
     minify: true,

@@ -15,6 +15,9 @@ export class EditHistory {
   #past: HistoryEntry[] = [];
   #future: HistoryEntry[] = [];
 
+  get canUndo() { return this.#past.length > 0; }
+  get canRedo() { return this.#future.length > 0; }
+
   clear() {
     this.#past.length = 0;
     this.#future.length = 0;

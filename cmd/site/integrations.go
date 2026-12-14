@@ -10,6 +10,7 @@ import (
 
 	"github.com/starfederation/datastar-go/datastar"
 	"github.com/yuin/goldmark"
+	"github.com/yuin/goldmark/extension"
 )
 
 //go:embed integrations.go
@@ -90,7 +91,7 @@ func renderDemoMarkdown(w http.ResponseWriter, r *http.Request) {
 
 // region result
 // Goldmark's default HTML renderer omits raw HTML and unsafe link destinations.
-var markdownRenderer = goldmark.New()
+var markdownRenderer = goldmark.New(goldmark.WithExtensions(extension.Strikethrough))
 
 func markdownResult(markdown string) (string, error) {
 	var rendered strings.Builder

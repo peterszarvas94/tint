@@ -1,0 +1,36 @@
+<tint-editor id="review" aria-label="Review" rows="5"
+  toolbar="bold italic | comment | find"
+  value="Choose a word to comment on."></tint-editor>
+
+<script type="module">
+  import tint from "tint-editor";
+
+  tint.setup({
+    icons: { note: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 4h18v13H9l-6 4zM7 9h10M7 13h6"/></svg>' },
+    buttons: {
+      comment: {
+        label: "Add comment", icon: "note",
+        run(editor) {
+          const selection = editor.getSelectedText();
+          editor.setSelectionRange(editor.value.length, editor.value.length);
+          editor.insertText(`\n\n> ${selection.replaceAll("\n", "\n> ")}\n\n`);
+        },
+        isEnabled: editor => !!editor.getSelectedText(),
+      },
+    },
+  });
+
+  document.querySelector("#review").setup({
+    shortcuts: { comment: "Mod+Shift+M" },
+    theme: { accent: "light-dark(#236b53, #9be0bf)" },
+    plugins: {
+      length: {
+        setup({ editor, signal, setMetric }) {
+          editor.addEventListener("editorupdate", ({ detail }) => {
+            setMetric("length", `${[...detail.value].length} characters`);
+          }, { signal });
+        },
+      },
+    },
+  });
+</script>

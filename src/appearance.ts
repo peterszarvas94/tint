@@ -1,5 +1,3 @@
-import type { TintCommand } from "./types.js";
-
 export const styles = `
   :host {
     display: block;
@@ -10,12 +8,20 @@ export const styles = `
     --_space: var(--te-spacing, .5rem);
     --_radius: var(--te-radius, .65rem);
     --_editor-font: var(--te-font, max(1rem, 1em)/1.6 var(--me-font-mono, ui-monospace, SFMono-Regular, Consolas, monospace));
-    color: CanvasText;
+    color: var(--te-text, CanvasText);
     font: inherit;
     font-family: var(--te-font-ui, inherit);
   }
+  :host([theme="dark"]) { color-scheme: only dark; }
+  :host([theme="light"]) { color-scheme: only light; }
+  :host(:is([theme="dark"], [theme="light"])) {
+    background: var(--_surface);
+    border-radius: var(--_radius);
+    accent-color: var(--_accent);
+  }
   :host([hidden]), [hidden] { display: none; }
   .frame {
+    position: relative;
     min-inline-size: 0;
     border: 1px solid var(--_border);
     border-radius: var(--te-radius, .65rem);
@@ -31,7 +37,30 @@ export const styles = `
     border-block-end: 1px solid var(--_border);
     background: var(--_toolbar);
   }
-  .toolbar[hidden] { display: none; }
+  .toolbar[hidden], .toolbar[popover]:not(:popover-open) { display: none; }
+  .toolbar.bubble {
+    position: fixed;
+    inset: auto;
+    z-index: 1;
+    margin: 0;
+    max-inline-size: calc(100dvw - .5rem);
+    box-sizing: border-box;
+    border: 1px solid var(--_border);
+    border-radius: var(--_radius);
+    background: var(--_surface);
+    color: inherit;
+    box-shadow: 0 .25rem 1rem #0002;
+  }
+  .status-bar {
+    display: flex;
+    gap: var(--_space);
+    align-items: center;
+    padding: var(--_space) calc(var(--_space) * 1.5);
+    border-block-start: 1px solid var(--_border);
+    font-size: .8125rem;
+    color: color-mix(in srgb, currentColor 77%, var(--_surface));
+  }
+  .status-bar span:first-child { flex: 1; overflow-wrap: anywhere; }
   .group { display: inline-flex; flex-wrap: wrap; gap: .125rem; min-inline-size: 0; align-items: center; }
   .group + .group { margin-inline-start: .2rem; }
   .separator { inline-size: .4rem; block-size: 1.1rem; border-inline-start: 1px solid var(--_border); }
@@ -51,36 +80,81 @@ export const styles = `
     border: 1px solid transparent;
     background: transparent;
   }
-  .toolbar button[aria-pressed="true"] {
-    background: color-mix(in srgb, var(--_accent) 12%, var(--_toolbar));
-    border-color: var(--_accent);
+  :is(.toolbar, .find) button[aria-pressed="true"] {
+    background: var(--te-button-pressed-bg, color-mix(in srgb, var(--_accent) 12%, var(--_toolbar)));
+    color: var(--te-button-pressed-text, inherit);
+    border-color: var(--te-button-pressed-border, var(--_accent));
   }
   button[aria-disabled="true"], button:disabled { color: GrayText; cursor: default; }
   @media (hover: hover) {
-    .toolbar button:hover:not(:disabled, [aria-disabled="true"], [aria-pressed="true"]) {
-      background: color-mix(in srgb, CanvasText 10%, var(--_toolbar));
+    :is(.toolbar, .find) button:hover:not(:disabled, [aria-disabled="true"], [aria-pressed="true"]) {
+      background: var(--te-hover-bg, color-mix(in srgb, CanvasText 10%, var(--_toolbar)));
     }
   }
   :where(button, input, textarea):focus-visible {
     outline: 2px solid var(--_accent);
     outline-offset: -2px;
   }
-  svg { inline-size: 1.1rem; block-size: 1.1rem; }
+  .toolbar :is(svg,img) { inline-size: var(--te-icon-size, 1.1rem); block-size: var(--te-icon-size, 1.1rem); }
   .heading-icon { font: 650 .85rem/1 system-ui, sans-serif; }
+  textarea, .preview-text {
+    font: var(--_editor-font);
+    /* Keep Markdown markers like [x] visible as individual characters. */
+    font-variant-ligatures: none;
+  }
   textarea {
+    position: relative;
     display: block;
     box-sizing: border-box;
     inline-size: 100%;
-    min-block-size: var(--me-min-height, 12rem);
+    min-block-size: var(--te-min-height, var(--me-min-height, 12rem));
+    max-block-size: var(--te-max-height, none);
     resize: vertical;
     border: 0;
-    padding: var(--me-padding, .85rem 1rem);
+    padding: var(--te-padding, var(--me-padding, .85rem 1rem));
     background: transparent;
     color: inherit;
-    font: var(--_editor-font);
   }
   textarea:disabled { color: GrayText; }
-  dialog:not(.fullscreen) {
+  .text-layout {
+    position: absolute;
+    box-sizing: border-box;
+    pointer-events: none;
+    overflow: hidden;
+    color: transparent;
+    user-select: none;
+  }
+  .text-layout mark { color: transparent; background: var(--te-highlight-bg, #f8ba3244); }
+  .text-layout [data-current] { background: var(--te-highlight-active-bg, #f8ba3288); outline: 1px solid var(--_accent); }
+  dialog.find {
+    --_dialog-field-size: 2rem;
+    position: static;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: none;
+    padding: var(--_space);
+    margin: 0;
+    color: inherit;
+    background: var(--_toolbar);
+    border: 0;
+    border-block-end: 1px solid var(--_border);
+    font-size: .875rem;
+  }
+  .find :is(search, div) { display: flex; align-items: end; gap: var(--_space); flex-wrap: wrap; }
+  .find div { margin-block-start: var(--_space); }
+  .find label { flex: 1 1 9rem; min-width: 0; margin: 0; }
+  .find input { width: 100%; }
+  .find input::placeholder { color: transparent; }
+  .find output { align-self: end; line-height: var(--_dialog-field-size); }
+  .find button {
+    min-block-size: var(--_dialog-field-size);
+    min-inline-size: var(--_dialog-field-size);
+    padding: .25rem .5rem;
+    background: var(--_surface);
+    border: 1px solid var(--_border);
+  }
+  .find button:is([data-action=next],[data-action=previous],[data-action=close]) { font-size: 1.1rem; line-height: 1; }
+  dialog:not(.fullscreen, .find) {
     --_dialog-muted: color-mix(in srgb, currentColor 75%, var(--_surface));
     --_dialog-small: .875em;
     --_dialog-field-size: 2.75rem;
@@ -200,7 +274,6 @@ export const styles = `
     overflow: hidden;
     overflow-wrap: anywhere;
     white-space: pre-wrap;
-    font: var(--_editor-font);
   }
   .mobile-button {
     min-block-size: 2.75rem;
@@ -257,10 +330,11 @@ export const styles = `
   .fullscreen textarea {
     flex: 1;
     min-block-size: 0;
+    max-block-size: none;
     resize: none;
     overscroll-behavior: contain;
   }
-  .fullscreen .toolbar {
+  .fullscreen .toolbar:not(.bubble) {
     flex: none;
     flex-wrap: nowrap;
     overflow-x: auto;
@@ -271,7 +345,15 @@ export const styles = `
   }
   .fullscreen .group { flex: none; flex-wrap: nowrap; }
   @media (pointer: coarse) {
-    dialog:not(.fullscreen) { --_dialog-field-size: 3rem; }
+    dialog:not(.fullscreen) { --_dialog-field-size: 2.75rem; }
+    .find label { flex-basis: 6rem; }
+    .find label span { display: none; }
+    .find input::placeholder { color: GrayText; }
+    .find :is(search, div) { gap: .25rem; justify-content: end; }
+    .find output { order: 1; flex-basis: 100%; line-height: 1.4; }
+    .find output:empty { display: none; }
+    .find button { padding-inline: .35rem; }
+    .fullscreen .find { max-height: 50%; overflow: auto; }
     .toolbar button, .dialog-actions button { min-block-size: 3rem; }
     .toolbar button { min-inline-size: 3rem; }
   }
@@ -282,6 +364,12 @@ export const styles = `
 `;
 
 const paths = {
+  find: '<circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/>',
+  horizontalRule: '<path d="M3 12h18M10 5h4m-4 14h4"/>',
+  strike: '<path d="M17 6c-1-3-10-4-10 1 0 2 2 3 5 4m5 4c2 6-9 7-11 3M3 12h18"/>',
+  clearFormatting: '<path d="M6 4h14m-7 0-5 16m-3 0h6m4-6 6 6m0-6-6 6"/>',
+  indent: '<path d="M3 5h18M3 19h18M12 10h9m-9 4h9M4 9l3 3-3 3"/>',
+  outdent: '<path d="M3 5h18M3 19h18M12 10h9m-9 4h9M7 9l-3 3 3 3"/>',
   bold: '<path d="M6 4h7a4 4 0 0 1 0 8H6zm0 8h8a4 4 0 0 1 0 8H6z"/>',
   italic: '<path d="M19 4h-9m4 0-4 16m4 0H5"/>',
   bulletList: '<path d="M9 5h11M9 12h11M9 19h11M4 5h.01M4 12h.01M4 19h.01"/>',
@@ -296,7 +384,7 @@ const paths = {
   redo: '<path d="m16 5 5 5-5 5m5-5H9a5 5 0 0 0 0 10h3"/>',
 };
 
-export function icon(name: TintCommand) {
+export function icon(name: string) {
   if (/^h[1-6]$/.test(name)) {
     return '<span class="heading-icon" aria-hidden="true"></span>';
   }
