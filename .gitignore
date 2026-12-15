@@ -1,1 +1,6 @@
 node_modules/
+.bin/
+docs/.astro/
+docs/dist/
+docs/public/
+cmd/site/webdist/

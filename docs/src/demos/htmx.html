@@ -1,0 +1,18 @@
+<script type="module">
+  import "/tint-editor.js";
+  import "/site/uploads.js";
+  import "https://cdn.jsdelivr.net/gh/bigskysoftware/htmx@v4.0.2/dist/htmx.esm.js";
+</script>
+
+<form method="post" action="/api/htmx/save" autocomplete="off"
+  hx-post="/api/htmx/save" hx-target="#htmx-output" hx-swap="innerHTML">
+  <label class="editor-label" for="draft">Markdown</label>
+  <tint-editor id="draft" name="body" required rows="6" mobile-fullscreen value="# htmx
+
+Tint submits with the rest of the form. Go renders **Markdown** when you save."></tint-editor>
+  <div class="row">
+    <button type="submit">Save</button>
+    <button type="reset">Reset</button>
+  </div>
+</form>
+<div id="htmx-output" class="result" role="status"></div>

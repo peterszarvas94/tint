@@ -78,11 +78,9 @@ You can also style `::part(frame)`, `::part(toolbar)`, `::part(textarea)`,
 `::part(fullscreen)`, `::part(dialog)`, `::part(bubble-menu)`, `::part(find)`
 and `::part(status-bar)`. `theme="light"` or `theme="dark"` pins the scheme.
 
-The sample at `index.html` uses the real form submit event and `FormData` to
-save to browser storage. Reload restores the saved source; Reset restores the
-sample without changing the saved draft. Serve the repository over HTTP and
-open `/` for the standalone sample (or `/sample` from the Go site). Persistence in other
-embeds belongs to the surrounding application.
+The standalone sample at `index.html` (`/sample` on the website) uses the form
+submit event and `FormData`. Reset restores the last saved draft. Refreshing
+starts over. Persistence belongs to the surrounding application.
 
 ## Setup
 
@@ -226,28 +224,51 @@ the editor applies them to the textarea. Tint uses the textarea's
 and formatting. Use the toolbar or Ctrl/⌘+Z, Ctrl/⌘+Shift+Z, or Ctrl+Y.
 Replacing the value from JavaScript or resetting the form starts a new history.
 
-Run `go run ./cmd/site` from the repository root for the website. It serves
-the docs, framework-free examples, and live Datastar, htmx, Alpine.js, and
-plain HTML demos. The Datastar and htmx demos render submitted Markdown on the
+### Website
+
+Use Node.js 24 LTS, npm, Go 1.25+, Bash and Make. From the repository root:
+
+```sh
+npm ci
+npm ci --prefix docs
+make docs
+```
+
+Astro serves the site on port **4341** with hot reload. Go serves the API
+on **4342**. Astro proxies the API, uploads and redirects with the original
+host. Restart after Go changes. Override `PORT`, `API_PORT`, `PREVIEW_PORT`
+or `DOCS_HOST` as needed. `go run ./cmd/site` starts the API alone.
+
+The Datastar and htmx demos render submitted Markdown on the
 Go server with Goldmark. Each page keeps drafts in memory and starts a separate
 server session on the first upload. Refreshing or leaving the page resets the
 demo and ends its session. The Go server keeps up to 40 images (64 MiB total)
 in memory and expires sessions after an hour if the browser disappears.
 The installed editor does not need the Go server.
 
-### Shared website design
+Write guides in `docs/src/content/docs/docs/` with a title and optional
+`sidebar.order`. Reference pages set `slug: docs/...` to preserve their URLs.
+The API tables read `site/api.json` at build time. For a live example, import
+the HTML with `?raw` from `docs/src/examples/` or `docs/src/demos/` in MDX.
+`Example` and `Demo` use the preset’s `LiveExample`. Use `preview={false}`
+on `Example` for source only. On `Demo`, use `classic` for an isolated script
+or `region` for a handler in `cmd/site/integrations.go`. See `demos/datastar.mdx`.
 
-[DESIGN.md](DESIGN.md) documents the shared design. Vanilia owns that file and
-the shared stylesheet; Tint uses exact copies from the commit recorded in
-`site/shared/vanilia-revision`. Keep Tint's accent and editor settings in
-`site/tint.css`.
+`npm --prefix docs run check` checks Astro and TypeScript. `make docs-preview`
+builds the editor and site with Pagefind and serves the embedded executable
+on **4343**. `make docs-build` builds `.bin/tint-site` without starting it.
+Run that file anywhere with `-addr :3000`. The Docker image uses the same
+port. `GET /healthz` returns 204. Set `DOCS_SITE` to the public origin for
+canonical URLs and a sitemap, or pass it as a Docker build argument.
 
-From the Tint checkout, with a fetched Vanilia checkout alongside it:
+The private site pins [Docs](https://github.com/peterszarvas94/docs) 0.1.0
+from `8500252`. See [DESIGN.md](DESIGN.md) for Tint styling. To upgrade from
+a merged Docs checkout, pack the preset there and install the new archive
+in Tint. Keep the versioned archive and `docs/package-lock.json` together.
 
 ```sh
-bash scripts/sync-site-design.sh ../vanilia                   # sync origin/master
-bash scripts/sync-site-design.sh ../vanilia <merged-commit>   # sync a specific revision
-bash scripts/sync-site-design.sh --check ../vanilia           # verify the pin
+npm pack ../docs/preset --pack-destination docs/vendor
+npm install --prefix docs --save-exact ./docs/vendor/peterszarvas94-docs-<version>.tgz
 ```
 
 ## Credits and licenses
@@ -256,6 +277,6 @@ Tint builds on [markdown-actions 1.3.0](src/vendor/markdown-actions/README.md),
 derived from GitHub's markdown-toolbar-element. Both JavaScript builds and the
 TypeScript declarations include the [original MIT notice](src/vendor/markdown-actions/LICENSE).
 
-The website uses [Vanilia](site/LICENSE-vanilia) templates, styling, tabs and
-syntax highlighting, and [Datastar](site/vendor/LICENSE-datastar) for interaction.
+The website uses Astro Starlight and Docs. Its original design came from
+[Vanilia](site/LICENSE-vanilia). The SSE demo uses [Datastar](site/vendor/LICENSE-datastar).
 See `/docs/credits` on the site for the project links and license texts.

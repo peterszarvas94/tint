@@ -1,0 +1,26 @@
+---
+import api from '../../../site/api.json'
+
+interface Props {
+  group: keyof typeof api
+}
+
+const { group } = Astro.props
+---
+
+<div class="docs-wide ref-wrap" tabindex="0" role="region" aria-label={`${group} API`}>
+  <table>
+    <thead><tr><th scope="col">Name</th><th scope="col">Description</th></tr></thead>
+    <tbody>
+      {api[group].map(({ name, description }) => {
+        const id = `${group}-${name.split('(')[0]}`
+        return (
+          <tr id={id}>
+            <th scope="row"><a href={`#${id}`}><code>{name}</code></a></th>
+            <td>{description}</td>
+          </tr>
+        )
+      })}
+    </tbody>
+  </table>
+</div>

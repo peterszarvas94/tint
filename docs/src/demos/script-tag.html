@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Tint draft</title>
+<link rel="stylesheet" href="/site/tint.css">
+<script src="/tint-editor.iife.js"></script>
+<script defer src="/site/uploads.js"></script>
+<script defer src="/site/demo.js"></script>
+<form method="post" autocomplete="off" data-draft>
+  <label class="editor-label" for="draft">Markdown</label>
+  <tint-editor id="draft" name="body" required rows="7" mobile-fullscreen value="# Field notes
+
+Tint keeps your document as Markdown.
+
+- Select text to format it.
+- Save a draft, edit it, then reset to your saved version.
+"></tint-editor>
+  <div class="row">
+    <button type="submit">Save draft</button>
+    <button type="reset">Reset</button>
+  </div>
+  <p class="hint" role="status"></p>
+</form>
+</html>

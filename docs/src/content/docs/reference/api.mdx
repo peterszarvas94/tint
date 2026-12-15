@@ -1,0 +1,110 @@
+---
+title: JavaScript API
+slug: docs/api
+sidebar:
+  order: 2
+---
+
+import ApiTable from '../../../components/ApiTable.astro'
+
+The public interface of `<tint-editor>`, generated from Tint’s TypeScript source.
+
+## Editor properties<span id="properties"></span>
+
+<ApiTable group="properties" />
+
+## Editor methods<span id="methods"></span>
+
+<ApiTable group="methods" />
+
+## Setup
+
+`tint.setup()` and `editor.setup()` accept the same [settings](/docs/setup).
+
+<ApiTable group="setup" />
+
+## Plugin APIs<span id="plugins"></span>
+
+Call `editor.getPlugin(name)` to access an active plugin. A disabled plugin returns `undefined`.
+
+### Find and replace
+
+<ApiTable group="find" />
+
+### Links and images
+
+<ApiTable group="resource" />
+
+### Links
+
+<ApiTable group="link" />
+
+### Images
+
+<ApiTable group="image" />
+
+### Selection toolbar
+
+<ApiTable group="bubbleMenu" />
+
+### Mobile fullscreen
+
+<ApiTable group="mobileFullscreen" />
+
+## Translations
+
+Override a label for one editor with `setup()`. `TintEditor.defaultLabels` lists the built-in keys and their English text.
+
+```js
+editor.setup({
+  labels: {
+    image: "Kép",
+    insertImage: "Kép beszúrása",
+    chooseImageFile: "Képfájl",
+    chooseFile: "Tallózás",
+    noFileChosen: "Nincs fájl",
+    orPasteUrl: "vagy illessz be egy címet",
+    imageUrl: "Kép címe",
+    imageUrlPlaceholder: "A kép webcíme",
+    altText: "Helyettesítő szöveg",
+    altTextPlaceholder: "Írd le a képet",
+    cancel: "Mégse",
+    insert: "Beszúrás",
+  },
+});
+```
+
+The selected filename comes from the file. The system picker follows the browser or OS language.
+
+Plugins can supply commands and their default labels. Use a command’s name in a toolbar layout or with `exec()`.
+
+```js
+editor.setup({
+  plugins: {
+    signature: {
+      commands: {
+        sign: {
+          label: "Insert signature",
+          execute: editor => editor.insertText("— Alex"),
+        },
+      },
+    },
+  },
+  labels: { sign: "Aláírás beszúrása" },
+});
+editor.toolbar = ["bold", "italic", "|", "sign"];
+```
+
+Plugins can call `editor.t(key, values)` for their own messages. A label can be a string with placeholders such as `{name}`, or a function that receives those values. Editor overrides take precedence over plugin defaults. Pass `null` for a label to restore its fallback, or for a plugin to remove it.
+
+Before the module loads, assign the same settings to `editor.options`. The `labels` property on the element still returns its associated HTML labels.
+
+## Events
+
+See [Events](/docs/events) for `input`, `change`, `editorupdate`, `te:update` and `imageuploaderror`.
+
+## Package export<span id="package"></span>
+
+The module exports `TintEditor` and registers the tag. Import `tint` as the default or use named exports. `defaults` contains the original settings and `names` lists the available keys.
+
+<ApiTable group="exports" />

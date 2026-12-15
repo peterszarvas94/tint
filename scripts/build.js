@@ -21,24 +21,21 @@ try {
   }
   outputs.set("site/api.json", JSON.stringify(reference(), null, 2) + "\n");
   const { version } = JSON.parse(await readFile(new URL("package.json", root), "utf8"));
-  for (const name of ["README.md", "site/pages/home.html", "site/pages/docs.html"]) {
+  for (const name of ["README.md", "docs/src/pages/index.astro", "docs/src/content/docs/docs/install.md"]) {
     const source = await readFile(new URL(name, root), "utf8");
-    outputs.set(name, source.replace(/tint-editor@\d+\.\d+\.\d+(?:-[\w.-]+)?\//g, `tint-editor@${version}/`)
-      .replace(/(tint-editor(?:\.iife)?\.js)(<\/code><\/a><\/td><td>)~[\d.]+ kB/g,
-        (_, file, tags) => `${file}${tags}~${Math.round(gzipSync(outputs.get(file)).length / 1024)} kB`));
+    outputs.set(name, source
+      .replace(/(https:\/\/(?:cdn\.jsdelivr\.net\/npm|unpkg\.com)\/tint-editor)(?:@[^/\s"]+)?\//g, `$1@${version}/`)
+      .replace(/\]\(\/(tint-editor(?:\.iife)?\.js)\) \| ~[\d.]+ kB/g,
+        (_, file) => `](/${file}) | ~${Math.round(gzipSync(outputs.get(file)).length / 1024)} kB`));
   }
   for (const [name, built] of outputs) {
     const output = new URL(name, root);
-    if (check) {
-      const current = await readFile(output, "utf8").catch((error) => {
-        if (error.code !== "ENOENT") throw error;
-      });
-      if (current !== built) throw new Error(`${name} is out of date. Run npm run build.`);
-    } else if (await readFile(output, "utf8").catch(error => {
+    const current = await readFile(output, "utf8").catch(error => {
       if (error.code !== "ENOENT") throw error;
-    }) !== built) {
-      await writeFile(output, built);
-    }
+    });
+    if (current === built) continue;
+    if (check) throw new Error(`${name} is out of date. Run npm run build.`);
+    await writeFile(output, built);
   }
 } finally {
   await rm(outDir, { recursive: true, force: true });
