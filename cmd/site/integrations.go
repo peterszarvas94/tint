@@ -1,7 +1,6 @@
 package main
 
 import (
-	_ "embed"
 	"errors"
 	"io"
 	"log"
@@ -12,18 +11,6 @@ import (
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/extension"
 )
-
-//go:embed integrations.go
-var integrationsSource string
-
-func handlerSource(slug string) string {
-	_, region, ok := strings.Cut(integrationsSource, "// region "+slug+"\n")
-	if !ok {
-		return ""
-	}
-	region, _, _ = strings.Cut(region, "// endregion")
-	return strings.TrimSpace(region)
-}
 
 // region datastar
 func saveDatastar(w http.ResponseWriter, r *http.Request) {

@@ -1,0 +1,4 @@
+---
+import sample from '../../../index.html?raw'
+---
+<Fragment set:html={sample.replaceAll('="./', '="/')} />

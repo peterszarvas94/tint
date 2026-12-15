@@ -1,7 +1,8 @@
 # Tint agent notes
 
-- Read [DESIGN.md](DESIGN.md) before changing site UI. Vanilia owns the common stylesheet and guide. Tint's `site/shared/site.css` and `DESIGN.md` are pinned copies. Use the sync command in [README.md](README.md) to update them from a merged Vanilia commit.
-- Keep Tint branding and editor settings in `site/tint.css`. Shared layouts and components belong in Vanilia's `static/shared/site.css`.
+- Read [DESIGN.md](DESIGN.md) before changing the site. The private `docs/` project consumes `@peterszarvas94/docs` from a versioned archive in `docs/vendor/`. Upgrade the archive and docs lockfile together; shared layout and example components belong in Docs.
+- Run `npm ci` and `npm ci --prefix docs`. Use `make docs` for hot reload and `make docs-preview` to check the embedded build and Pagefind. `go run ./cmd/site` serves only the API and redirects.
+- Keep snippets executable from their actual files, with `LiveExample` and marked Go regions. Preserve extensionless links, member anchors, and the five code-only examples. Never edit `site/api.json` or staged output by hand.
 
 ## npm releases
 

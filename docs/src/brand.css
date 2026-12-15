@@ -1,0 +1,62 @@
+@import '../../site/tint.css';
+
+/* The mobile editor must cover the navigation, including its Done button. */
+.main-pane:has(iframe[data-fullscreen]) {
+  isolation: auto;
+}
+
+.docs-example iframe[data-fullscreen] {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--sl-z-index-navbar) + 1);
+  block-size: 100dvh;
+}
+
+.ref-wrap, .table-wrap {
+  overflow: auto;
+  container-type: inline-size;
+
+  & table {
+    display: table;
+    inline-size: 100%;
+  }
+
+  & th[scope="row"] {
+    font-weight: normal;
+    min-inline-size: 8rem;
+  }
+
+  & a code {
+    background: transparent;
+    padding: 0;
+  }
+
+  & td {
+    min-inline-size: 14rem;
+  }
+
+  & tr:target {
+    background-color: var(--sl-color-accent-low);
+  }
+
+  @container (width < 32rem) {
+    & :is(table, tbody, tr, td, th) {
+      display: block;
+      min-inline-size: 0;
+      overflow-wrap: anywhere;
+    }
+
+    & thead {
+      display: none;
+    }
+
+    & th[scope="row"] {
+      padding: 0.75rem 0 0;
+      border: none;
+    }
+
+    & td {
+      padding: 0.25rem 0 0.75rem;
+    }
+  }
+}

@@ -1,0 +1,22 @@
+---
+import LiveExample from '@peterszarvas94/docs/LiveExample.astro'
+import Editor from './Editor.astro'
+
+interface Props {
+  client: string
+  preview?: 'inline' | false
+}
+
+const { client, preview = 'inline' } = Astro.props
+---
+
+{preview && <Editor />}
+<div id="code">
+  <LiveExample client={client} preview={preview} />
+</div>
+<p>
+  The code assumes the <a href="/docs/install">setup from the guide</a>.{' '}
+  {preview
+    ? <>Refreshing clears <a href="/docs/uploads">demo uploads</a>.</>
+    : <>Try the editor in the <a href="/demos">interactive demos</a>.</>}
+</p>

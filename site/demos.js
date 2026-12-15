@@ -1,5 +1,3 @@
-import "tabs";
-
 const renderedSanitizer = "Sanitizer" in window
   ? new Sanitizer()
   : null;
@@ -8,10 +6,11 @@ renderedSanitizer?.allowElement({
   attributes: ["src", "alt", "title", "width", "height"],
 });
 
-for (const demo of document.querySelectorAll("[data-demo]")) {
-  const editor = demo.querySelector("tint-editor");
-  const tabs = demo.querySelector("site-tabs");
-  const panel = demo.querySelector("#rendered");
+const panel = document.querySelector("#rendered");
+const frame = document.querySelector(".docs-example iframe");
+
+function connect(root) {
+  const editor = root.querySelector("tint-editor");
   const preview = panel.querySelector("[data-rendered-markdown]");
   const status = panel.querySelector("[role=status]");
   let request;
@@ -23,7 +22,7 @@ for (const demo of document.querySelectorAll("[data-demo]")) {
 
   async function update() {
     request?.abort();
-    if (panel.hidden) return;
+    if (!panel.open) return;
     const markdown = editor.value;
     preview.replaceChildren();
     if (!markdown.trim()) {
@@ -52,10 +51,29 @@ for (const demo of document.querySelectorAll("[data-demo]")) {
     }
   }
 
-  tabs.addEventListener("tabchange", update);
-  // A dropped image can finish uploading after the user opens Rendered.
-  editor.addEventListener("input", () => {
-    if (!panel.hidden) update();
+  panel.addEventListener("toggle", update);
+  // An upload can finish while the rendered view is open.
+  editor.addEventListener("input", update);
+  update();
+}
+
+if (frame) {
+  // The classic script owns its own custom element registry.
+  window.addEventListener("load", () => {
+    const root = frame.contentDocument;
+    const syncTheme = () => { root.documentElement.style.colorScheme = document.documentElement.dataset.theme; };
+    syncTheme();
+    new MutationObserver(syncTheme).observe(document.documentElement, { attributeFilter: ["data-theme"] });
+    // Let Tint's mobile dialog fill the screen even inside the isolated preview.
+    const dialog = root.querySelector("tint-editor").shadowRoot.querySelector('[part="fullscreen"]');
+    function resize() {
+      frame.toggleAttribute("data-fullscreen", dialog.open);
+      frame.style.height = dialog.open ? "" : `${root.body.offsetHeight}px`;
+    }
+    new MutationObserver(resize).observe(dialog, { attributeFilter: ["open"] });
+    new ResizeObserver(resize).observe(root.body);
+    connect(root);
   });
-  if (!panel.hidden) window.addEventListener("load", update, { once: true });
+} else {
+  connect(document);
 }
