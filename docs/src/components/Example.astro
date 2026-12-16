@@ -1,6 +1,7 @@
 ---
 import LiveExample from '@peterszarvas94/docs/LiveExample.astro'
 import Editor from './Editor.astro'
+import { base, prepare } from '../paths'
 
 interface Props {
   client: string
@@ -12,11 +13,11 @@ const { client, preview = 'inline' } = Astro.props
 
 {preview && <Editor />}
 <div id="code">
-  <LiveExample client={client} preview={preview} />
+  <LiveExample client={prepare(client)} preview={preview} />
 </div>
 <p>
-  The code assumes the <a href="/docs/install">setup from the guide</a>.{' '}
+  The code assumes the <a href={`${base}/docs/install`}>setup from the guide</a>.{' '}
   {preview
-    ? <>Refreshing clears <a href="/docs/uploads">demo uploads</a>.</>
-    : <>Try the editor in the <a href="/demos">interactive demos</a>.</>}
+    ? <>Refreshing clears <a href={`${base}/docs/uploads`}>demo uploads</a>.</>
+    : <>Try the editor in the <a href={`${base}/demos`}>interactive demos</a>.</>}
 </p>

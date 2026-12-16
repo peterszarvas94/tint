@@ -1,4 +1,5 @@
-<script is:inline type="module">
-  import '/tint-editor.js'
-  import '/site/uploads.js'
-</script>
+---
+import { base } from '../paths'
+---
+<script is:inline type="module" src={`${base}/tint-editor.js`}></script>
+<script is:inline type="module" src={`${base}/site/uploads.js`}></script>

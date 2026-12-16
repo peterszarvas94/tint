@@ -17,3 +17,6 @@ for reference tables and stack demos. Keep shared UI changes in Docs.
   previews out of search, and keep the classic script in its own document.
 - Check desktop and narrow touch layouts, keyboard navigation, light and dark
   themes, and API deep links. Verify search in the embedded preview.
+- Preview the studio build with `make docs-preview BASE_PATH=/tint`. Pass
+  `--build-arg BASE_PATH=/tint` to Docker for the same mount. Omit it on
+  the dedicated domain. The server accepts direct and prefix-stripped requests.

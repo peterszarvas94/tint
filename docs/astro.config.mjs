@@ -1,4 +1,6 @@
 import { defineConfig } from 'astro/config'
+import { satteri } from '@astrojs/markdown-satteri'
+import { base, docsLinks } from '@peterszarvas94/docs/paths'
 import starlight from '@astrojs/starlight'
 import docs from '@peterszarvas94/docs'
 import { copyFileSync, mkdirSync } from 'node:fs'
@@ -22,7 +24,9 @@ for (const [source, destination] of assets) {
 const api = { target: `http://127.0.0.1:${process.env.API_PORT || 4342}`, changeOrigin: false }
 
 export default defineConfig({
-  site: process.env.DOCS_SITE,
+  site: process.env.DOCS_SITE || (base ? 'https://hypernova.studio' : 'https://tint.peterszarvas.hu'),
+  base: base || '/',
+  markdown: { processor: satteri({ mdastPlugins: [docsLinks] }) },
   devToolbar: { enabled: false },
   integrations: [
     starlight({
@@ -32,11 +36,11 @@ export default defineConfig({
       social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/peterszarvas94/tint' }],
       plugins: [docs()],
       components: {
-        SiteTitle: './src/components/StudioTitle.astro',
+        SiteTitle: '@peterszarvas94/docs/StudioTitle.astro',
         Hero: './src/components/EditorHero.astro',
       },
       customCss: ['./src/brand.css'],
-      head: [{ tag: 'script', attrs: { src: '/site/site.js', defer: true } }],
+      head: [{ tag: 'script', attrs: { src: `${base}/site/site.js`, defer: true } }],
       sidebar: [
         { label: 'Guide', items: [{ autogenerate: { directory: 'docs' } }] },
         { label: 'Reference', items: [{ autogenerate: { directory: 'reference' } }] },

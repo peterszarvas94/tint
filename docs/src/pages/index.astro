@@ -1,6 +1,7 @@
 ---
 import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro'
 import { Card, CardGrid, Code } from '@astrojs/starlight/components'
+import { base } from '../paths'
 
 const description = 'A Markdown editor for HTML forms. One custom element, one script, no build step.'
 const install = `<script type="module" src="https://cdn.jsdelivr.net/npm/tint-editor@0.2.1/tint-editor.js"></script>
@@ -12,11 +13,11 @@ const install = `<script type="module" src="https://cdn.jsdelivr.net/npm/tint-ed
   description,
   template: 'splash',
   hero: {
-    tagline: 'Use <code>&lt;tint-editor&gt;</code> in plain HTML, Datastar, htmx or Alpine.js. One script, no build step.',
+    tagline: 'Add <code>&lt;tint-editor&gt;</code> to a form and submit Markdown. One script, no build step.',
     actions: [
-      { text: 'Get started', link: '/docs/install', icon: 'right-arrow' },
-      { text: 'Examples', link: '/examples/basic', variant: 'minimal' },
-      { text: 'Demos', link: '/demos/script-tag', variant: 'minimal' },
+      { text: 'Get started', link: `${base}/docs/install`, icon: 'right-arrow' },
+      { text: 'Examples', link: `${base}/examples/basic`, variant: 'minimal' },
+      { text: 'Demos', link: `${base}/demos/script-tag`, variant: 'minimal' },
     ],
   },
 }}>
@@ -25,84 +26,15 @@ const install = `<script type="module" src="https://cdn.jsdelivr.net/npm/tint-ed
     <Code code={install} lang="html" wrap />
   </div>
   <CardGrid>
-    <Card title="Works like a form field">
-      Tint uses <code>ElementInternals</code> to support <code>name</code>, <code>required</code>, <code>FormData</code> and form reset.
-    </Card>
-    <Card title="One file, no build step">
-      One ES module includes the styles and editing engine. Load it from a script tag or npm.
+    <Card title="Forms">
+      Set <code>name</code> and <code>required</code>. Read the Markdown with <a href={`${base}/docs/forms`}>FormData</a>.
     </Card>
     <Card title="Links and images">
-      Paste, drop or pick an image, or insert a URL. Refreshing clears <a href="/docs/uploads">demo uploads</a>.
+      Paste, drop or pick an image. Refreshing clears <a href={`${base}/docs/uploads`}>demo uploads</a>.
     </Card>
-    <Card title="Your design system">
-      Customize the editor with <code>--te-*</code> CSS variables. It follows the page’s color scheme.
-    </Card>
-    <Card title="Your toolbar">
-      Arrange the buttons you need, or hide the toolbar and build your own with <code>editor.exec()</code>.
-    </Card>
-    <Card title="CommonMark source">
-      A native textarea keeps your Markdown as source. Typing, paste and formatting share one undo history.
+    <Card title="Customization">
+      Choose <a href={`${base}/docs/toolbar`}>toolbar buttons</a> and style the editor with <a href={`${base}/docs/styling`}>CSS variables</a>.
     </Card>
   </CardGrid>
-  <h2>Three steps</h2>
-  <h3>1. Load it</h3>
-  <Code lang="html" code={'<script type="module" src="/tint-editor.js"></script>'} />
-  <p>For npm and CDN options, see <a href="/docs/install">Installation</a>.</p>
-  <h3>2. Use it</h3>
-  <Code lang="html" code={`<form method="post" action="/posts">
-  <tint-editor name="body" aria-label="Markdown" required></tint-editor>
-  <button type="submit">Save</button>
-</form>`} />
-  <h3>3. Read the source</h3>
-  <Code lang="go" code={'body := r.FormValue("body")'} />
-  <p>See <a href="/docs/forms">Forms &amp; validation</a>.</p>
-  <p><a href="/docs/credits">Credits &amp; licenses</a> · <a href="https://www.npmjs.com/package/tint-editor">npm</a></p>
+  <p><a href={`${base}/docs/credits`}>Credits &amp; licenses</a> · <a href="https://www.npmjs.com/package/tint-editor">npm</a></p>
 </StarlightPage>
-
-<style>
-  /* Keep Starlight’s mobile menu on the full-width homepage. */
-  @media (min-width: 50rem) {
-    :global(html[data-has-hero][data-has-sidebar]) {
-      --sl-content-inline-start: 0rem;
-      --sl-content-width: 72rem;
-    }
-
-    :global([data-has-hero] .sidebar) {
-      display: none;
-    }
-  }
-
-  :global([data-has-hero] .sl-container) {
-    max-inline-size: min(100%, 44rem);
-    margin-inline: auto;
-  }
-
-  @media (min-width: 62rem) {
-    :global([data-has-hero] .sl-container) {
-      max-inline-size: var(--sl-content-width);
-    }
-  }
-
-  :global([data-has-hero] .sl-markdown-content) {
-    margin-block-start: 0;
-  }
-
-  .install {
-    margin-block-end: 3rem;
-  }
-
-  .install h2 {
-    color: var(--sl-color-accent);
-  }
-
-  .install :global(.expressive-code pre) {
-    padding-inline-end: 2rem;
-  }
-
-  @media (min-width: 60rem) {
-    :global([data-has-hero] .card-grid) {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 1rem 2.5rem;
-    }
-  }
-</style>

@@ -46,7 +46,7 @@ func (s *demoSession) owns(r *http.Request) bool {
 
 func (s *demoSession) cookie(maxAge int) *http.Cookie {
 	return &http.Cookie{
-		Name: "tint-" + s.id, Value: s.secret, Path: "/", MaxAge: maxAge,
+		Name: "tint-" + s.id, Value: s.secret, Path: basePath + "/", MaxAge: maxAge,
 		HttpOnly: true, SameSite: http.SameSiteStrictMode,
 	}
 }
@@ -154,7 +154,7 @@ func (s *imageStore) upload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]string{"url": "/uploads/" + id})
+	json.NewEncoder(w).Encode(map[string]string{"url": basePath + "/uploads/" + id})
 }
 
 func (s *imageStore) serve(w http.ResponseWriter, r *http.Request) {

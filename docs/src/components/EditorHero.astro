@@ -1,5 +1,5 @@
 ---
-import Hero from '@astrojs/starlight/components/Hero.astro'
+import EditorHero from '@peterszarvas94/docs/EditorHero.astro'
 import Editor from './Editor.astro'
 
 const draft = `# A little Tint
@@ -10,70 +10,9 @@ Select some text and try **bold**, a list, or a link.
 `
 ---
 
-<div class="showcase">
+<EditorHero>
   <Editor />
-  <Hero />
-  <div data-pagefind-ignore>
-    <tint-editor aria-label="Try Tint" rows="8" mobile-fullscreen value={draft}
-      toolbar="bold italic | h1 h2 | bulletList taskList blockquote | code | link image | undo redo"
-    ></tint-editor>
-  </div>
-</div>
-
-<style>
-  .showcase {
-    display: grid;
-    align-items: center;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 2rem;
-    padding-block: clamp(1.25rem, 4vw, 3.5rem) clamp(2rem, 5vw, 4rem);
-  }
-
-  @media (min-width: 62rem) {
-    .showcase {
-      grid-template-columns: 0.95fr minmax(0, 1.05fr);
-      gap: 4%;
-    }
-  }
-
-  .showcase :global(.hero) {
-    grid-template-columns: 100%;
-    padding: 0;
-  }
-
-  .showcase :global(.stack) {
-    text-align: start;
-    gap: 1.5rem;
-  }
-
-  .showcase :global(.copy) {
-    align-items: start;
-  }
-
-  .showcase :global(h1) {
-    font-size: clamp(2.5rem, 1.5rem + 2.75vw, 3.875rem);
-    letter-spacing: -0.06em;
-    line-height: 1.02;
-    max-inline-size: 17ch;
-  }
-
-  .showcase :global(.tagline) {
-    max-inline-size: 43ch;
-    font-size: 1.125rem;
-    letter-spacing: -0.015em;
-    color: var(--docs-muted);
-    text-wrap: pretty;
-  }
-
-  .showcase :global(.actions) {
-    justify-content: start;
-    gap: 0.5rem clamp(0.875rem, 5vw, 1.75rem);
-  }
-
-  @media (width < 22rem) {
-    .showcase :global(.actions .primary) {
-      padding-inline: 0.625rem;
-      gap: 0.125rem;
-    }
-  }
-</style>
+  <tint-editor aria-label="Try Tint" rows="8" mobile-fullscreen value={draft}
+    toolbar="bold italic | h1 h2 | bulletList taskList blockquote | code | link image | undo redo"
+  ></tint-editor>
+</EditorHero>

@@ -1,4 +1,5 @@
 // Bookmarks from the single-page guide and the old demo tabs.
+const docsPath = new URL("../docs/", document.currentScript.src).pathname;
 function followBookmark() {
   const hash = location.hash.slice(1);
   if (!hash) return;
@@ -19,13 +20,13 @@ function followBookmark() {
     document.querySelector(hash === "main" ? "main" : ".sidebar")?.scrollIntoView();
     return;
   }
-  if (path.startsWith("/docs/") && hash === "values") {
-    location.replace("/docs/content" + location.search);
+  if (path.startsWith(docsPath) && hash === "values") {
+    location.replace(docsPath + "content" + location.search);
     return;
   }
   const link = [...document.querySelectorAll(".sidebar a[href]")].find(a =>
     a.pathname.replace(/\/$/, "").endsWith("/" + hash) &&
-    a.pathname.startsWith("/docs/") === path.startsWith("/docs/"));
+    a.pathname.startsWith(docsPath) === path.startsWith(docsPath));
   if (link && !link.ariaCurrent) location.replace(link.pathname + location.search);
 }
 

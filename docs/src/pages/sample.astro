@@ -1,4 +1,5 @@
 ---
 import sample from '../../../index.html?raw'
+import { prepare } from '../paths'
 ---
-<Fragment set:html={sample.replaceAll('="./', '="/')} />
+<Fragment set:html={prepare(sample.replaceAll('="./', '="/'))} />
