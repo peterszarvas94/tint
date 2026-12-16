@@ -4,16 +4,18 @@ import (
 	"flag"
 	"log"
 	"net/http"
+	"strings"
 	"time"
 )
 
 // The development API needs no site build.
 var site http.Handler
+var basePath string
 
 func redirect(mux *http.ServeMux, from, to string) {
 	for _, pattern := range []string{from, from + "/{$}"} {
 		mux.HandleFunc("GET "+pattern, func(w http.ResponseWriter, r *http.Request) {
-			target := to
+			target := basePath + to
 			if r.URL.RawQuery != "" {
 				target += "?" + r.URL.RawQuery
 			}
@@ -25,6 +27,7 @@ func redirect(mux *http.ServeMux, from, to string) {
 func main() {
 	addr := flag.String("addr", ":4383", "HTTP listen address")
 	flag.Parse()
+	basePath = strings.TrimRight(basePath, "/")
 	mux := http.NewServeMux()
 	redirect(mux, "/docs", "/docs/install")
 	redirect(mux, "/reference", "/docs/attributes")
@@ -51,5 +54,17 @@ func main() {
 	mux.HandleFunc("POST /api/htmx/save", saveHtmx)
 
 	log.Printf("Tint site listening on %s", *addr)
-	log.Fatal((&http.Server{Addr: *addr, Handler: mux, ReadHeaderTimeout: 5 * time.Second}).ListenAndServe())
+	// Accept the public path in previews and the stripped path from Traefik.
+	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if basePath == "/tint" && r.Host == "tint.peterszarvas.hu" {
+			http.Redirect(w, r, "https://hypernova.studio"+basePath+r.URL.RequestURI(), http.StatusPermanentRedirect)
+			return
+		}
+		if basePath != "" && (r.URL.Path == basePath || strings.HasPrefix(r.URL.Path, basePath+"/")) {
+			r.URL.Path = "/" + strings.TrimPrefix(strings.TrimPrefix(r.URL.Path, basePath), "/")
+			r.URL.RawPath = ""
+		}
+		mux.ServeHTTP(w, r)
+	})
+	log.Fatal((&http.Server{Addr: *addr, Handler: handler, ReadHeaderTimeout: 5 * time.Second}).ListenAndServe())
 }

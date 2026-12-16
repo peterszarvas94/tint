@@ -7,6 +7,7 @@ COPY docs/vendor/ docs/vendor/
 RUN npm ci --prefix docs
 COPY . .
 ARG DOCS_SITE
+ARG BASE_PATH
 RUN npm run check && npm --prefix docs run build
 
 FROM golang:1.27-alpine AS build
@@ -15,7 +16,8 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd/ cmd/
 COPY --from=web /src/docs/dist/ cmd/site/webdist/
-RUN CGO_ENABLED=0 go build -tags embedded -trimpath -ldflags="-s -w" -o /out/tint-site ./cmd/site
+ARG BASE_PATH
+RUN CGO_ENABLED=0 go build -tags embedded -trimpath -ldflags="-s -w -X main.basePath=${BASE_PATH}" -o /out/tint-site ./cmd/site
 
 FROM alpine:3.24
 RUN apk add --no-cache curl

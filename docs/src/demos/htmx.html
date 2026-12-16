@@ -1,8 +1,8 @@
 <script type="module">
   import "/tint-editor.js";
-  import "/site/uploads.js";
   import "https://cdn.jsdelivr.net/gh/bigskysoftware/htmx@v4.0.2/dist/htmx.esm.js";
 </script>
+<script type="module" src="/site/uploads.js"></script>
 
 <form method="post" action="/api/htmx/save" autocomplete="off"
   hx-post="/api/htmx/save" hx-target="#htmx-output" hx-swap="innerHTML">

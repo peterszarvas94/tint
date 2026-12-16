@@ -1,0 +1,18 @@
+---
+import EditorHero from '@peterszarvas94/docs/EditorHero.astro'
+import Editor from './Editor.astro'
+
+const draft = `# A little Tint
+
+Select some text and try **bold**, a list, or a link.
+
+> What you type is what you save.
+`
+---
+
+<EditorHero>
+  <Editor />
+  <tint-editor aria-label="Try Tint" rows="8" mobile-fullscreen value={draft}
+    toolbar="bold italic | h1 h2 | bulletList taskList blockquote | code | link image | undo redo"
+  ></tint-editor>
+</EditorHero>

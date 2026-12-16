@@ -1,11 +1,13 @@
 let session;
+// This file is loaded both as a classic script and as a module.
+const api = new URL("../api/", (document.currentScript || document.querySelector('script[src$="/site/uploads.js"]')).src);
 
 async function startSession() {
-  const res = await fetch("/api/demos/session", { method: "POST" });
+  const res = await fetch(new URL("demos/session", api), { method: "POST" });
   if (!res.ok) throw new Error("Could not start demo session.");
   const id = await res.text();
   window.addEventListener("pagehide", () => {
-    navigator.sendBeacon(`/api/demos/session/${id}/end`);
+    navigator.sendBeacon(new URL(`demos/session/${id}/end`, api));
   }, { once: true });
   return id;
 }
@@ -15,7 +17,7 @@ async function uploadImage(file) {
     session = undefined;
     throw error;
   });
-  const res = await fetch("/api/upload", {
+  const res = await fetch(new URL("upload", api), {
     method: "POST",
     headers: { "X-Tint-Session": await session },
     body: file,

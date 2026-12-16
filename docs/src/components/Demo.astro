@@ -1,6 +1,7 @@
 ---
 import { Code } from '@astrojs/starlight/components'
 import LiveExample from '@peterszarvas94/docs/LiveExample.astro'
+import { base, prepare } from '../paths'
 import uploads from '../../../site/uploads.js?raw'
 import draft from '../../../site/demo.js?raw'
 import source from '../../../cmd/site/integrations.go?raw'
@@ -18,7 +19,7 @@ if (server && !renderer) throw new Error('Missing Markdown renderer')
 ---
 
 <div id="code">
-  <LiveExample client={client} server={server} wide
+  <LiveExample client={prepare(client)} server={server} wide
     preview={classic ? 'isolated' : 'inline'} title="Classic script editor" />
 </div>
 <details id="rendered" data-pagefind-ignore>
@@ -27,11 +28,11 @@ if (server && !renderer) throw new Error('Missing Markdown renderer')
   <div data-rendered-markdown></div>
 </details>
 <p>
-  Refreshing resets the demo and clears <a href="/docs/uploads">uploads</a>.{classic && <>{' '}<a href="/sample">Open the standalone sample.</a></>}
+  Refreshing resets the demo and clears <a href={`${base}/docs/uploads`}>uploads</a>.{classic && <>{' '}<a href={`${base}/sample`}>Open the standalone sample.</a></>}
 </p>
 <div data-pagefind-ignore>
   {classic && <details><summary>Browser script</summary><Code code={draft} lang="js" /></details>}
   <details><summary>Image uploads</summary><Code code={uploads} lang="js" /></details>
   {renderer && <details><summary>Markdown renderer</summary><Code code={renderer} lang="go" /></details>}
 </div>
-<script is:inline type="module" src="/site/demos.js"></script>
+<script is:inline type="module" src={`${base}/site/demos.js`}></script>

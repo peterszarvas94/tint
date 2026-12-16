@@ -28,7 +28,8 @@ tint-editor {
   --te-surface: var(--docs-surface, Canvas);
   --te-toolbar: var(--sl-color-bg, ButtonFace);
   --te-border: var(--docs-border, ButtonBorder);
-  --te-radius: 0.75rem;
+  --te-radius: 0.25rem;
+  --te-font: 1rem/1.6 var(--sl-font-mono, monospace);
 }
 
 :is(.docs-example [role="tabpanel"] > .not-content, [data-draft]) {
@@ -54,7 +55,6 @@ tint-editor {
     padding: 0.4rem 0.875rem;
     cursor: pointer;
     border: 1px solid var(--docs-border, ButtonBorder);
-    border-radius: 0.625rem;
     color: inherit;
     background: var(--docs-surface, ButtonFace);
   }

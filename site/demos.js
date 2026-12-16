@@ -34,7 +34,7 @@ function connect(root) {
     const { signal } = request;
     showStatus("Rendering…");
     try {
-      const response = await fetch("/api/demos/render", {
+      const response = await fetch(new URL("../api/demos/render", import.meta.url), {
         method: "POST",
         body: markdown,
         signal,
