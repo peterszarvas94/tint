@@ -7,9 +7,12 @@ for reference tables and stack demos. Keep shared UI changes in Docs.
 
 - Use `site/tint.svg` and the violet accents in `site/tint.css`. That stylesheet
   also styles editor controls in the standalone sample and classic script frame.
+- Use Hypernova’s neutral backgrounds, tight sans-serif headings and OpenMono
+  for code and section labels. Keep the studio mark small and Tint’s links violet.
+  Separate sections with whitespace and fine rules rather than rounded panels.
 - Keep Tint-specific reference styles in `docs/src/brand.css` and homepage
-  styles in `docs/src/pages/index.astro`. Show the real editor, including uploads
-  and mobile editing, on the homepage.
+  styles in `docs/src/pages/index.astro` and `docs/src/components/EditorHero.astro`.
+  Show the real editor, including uploads and mobile editing, on the homepage.
 - Use `LiveExample` for snippets. The editor supplies its own surface. Keep
   previews out of search, and keep the classic script in its own document.
 - Check desktop and narrow touch layouts, keyboard navigation, light and dark

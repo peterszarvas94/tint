@@ -9,6 +9,7 @@ const assets = new Map([
   ['src/vendor/markdown-actions/LICENSE', 'licenses/markdown-actions.txt'],
   ['site/LICENSE-vanilia', 'licenses/vanilia.txt'],
   ['site/vendor/LICENSE-datastar', 'licenses/datastar.txt'],
+  ['docs/node_modules/@peterszarvas94/docs/src/fonts/OFL.txt', 'licenses/openmono.txt'],
   ['tint-editor.js'], ['tint-editor.iife.js'], ['site/tint.svg'], ['site/tint.css'],
   ['site/site.js'], ['site/demo.js'], ['site/demos.js'], ['site/uploads.js'], ['site/vendor/datastar.js'],
 ].map(([source, destination = source]) => [resolve('..', source), resolve('public', destination)]))
@@ -30,6 +31,10 @@ export default defineConfig({
       favicon: '/site/tint.svg',
       social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/peterszarvas94/tint' }],
       plugins: [docs()],
+      components: {
+        SiteTitle: './src/components/StudioTitle.astro',
+        Hero: './src/components/EditorHero.astro',
+      },
       customCss: ['./src/brand.css'],
       head: [{ tag: 'script', attrs: { src: '/site/site.js', defer: true } }],
       sidebar: [

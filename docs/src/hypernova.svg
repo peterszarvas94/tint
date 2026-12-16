@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-128 -128 256 256" fill="#ff5024">
+  <title>Hypernova Studio</title>
+  <g id="half">
+    <path d="M-17-123.124892H17V-17H-17Z"/>
+    <path d="M41.041631-17H123.124892V17H41.041631Z"/>
+    <path d="M41.041631-17V-65.083261L75.041631-99.083261L99.083261-75.041631Z"/>
+    <path d="M41.041631 17V65.083261L75.041631 99.083261L99.083261 75.041631Z"/>
+  </g>
+  <use href="#half" transform="rotate(180)"/>
+</svg>
