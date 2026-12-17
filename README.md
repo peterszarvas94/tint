@@ -261,10 +261,11 @@ Run that file anywhere with `-addr :3000`. The Docker image uses the same
 port. `GET /healthz` returns 204. Set `DOCS_SITE` to the public origin for
 canonical URLs and a sitemap, or pass it as a Docker build argument.
 
-The private site pins [Docs](https://github.com/peterszarvas94/docs) 0.1.0
-from `8500252`. See [DESIGN.md](DESIGN.md) for Tint styling. To upgrade from
-a merged Docs checkout, pack the preset there and install the new archive
-in Tint. Keep the versioned archive and `docs/package-lock.json` together.
+The private site pins [Docs](https://github.com/peterszarvas94/docs) in
+[`docs/package.json`](docs/package.json). See [DESIGN.md](DESIGN.md) for Tint
+styling. To upgrade from a merged Docs checkout, pack the preset there and
+install the new archive in Tint. Keep the versioned archive and
+`docs/package-lock.json` together.
 
 ```sh
 npm pack ../docs/preset --pack-destination docs/vendor

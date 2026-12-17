@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { glob, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,7 +21,13 @@ try {
   }
   outputs.set("site/api.json", JSON.stringify(reference(), null, 2) + "\n");
   const { version } = JSON.parse(await readFile(new URL("package.json", root), "utf8"));
-  for (const name of ["README.md", "docs/src/pages/index.astro", "docs/src/content/docs/docs/install.md"]) {
+  const lock = JSON.parse(await readFile(new URL("package-lock.json", root), "utf8"));
+  if (lock.version !== version || lock.packages[""].version !== version) {
+    throw new Error(`package-lock.json must match tint-editor@${version}. Run npm install --package-lock-only.`);
+  }
+  // Include new guides and demos without maintaining a list of pages.
+  const snippets = ["README.md", "docs/src/**/*.{astro,md,mdx,html}"];
+  for await (const name of glob(snippets, { cwd: root })) {
     const source = await readFile(new URL(name, root), "utf8");
     outputs.set(name, source
       .replace(/(https:\/\/(?:cdn\.jsdelivr\.net\/npm|unpkg\.com)\/tint-editor)(?:@[^/\s"]+)?\//g, `$1@${version}/`)

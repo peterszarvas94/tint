@@ -18,7 +18,7 @@ Choose one build. Each includes the styles and registers `<tint-editor>`.
 Add a module script to your page:
 
 ```html
-<script type="module" src="https://cdn.jsdelivr.net/npm/tint-editor@0.2.1/tint-editor.js"></script>
+<script type="module" src="https://cdn.jsdelivr.net/npm/tint-editor@0.2.2/tint-editor.js"></script>
 ```
 
 Then add the element in the body:
@@ -33,7 +33,7 @@ Then add the element in the body:
 For a page without modules, load this file instead. [Try the demo](/demos/script-tag).
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/tint-editor@0.2.1/tint-editor.iife.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tint-editor@0.2.2/tint-editor.iife.js"></script>
 <script>
   Tint.setup({ labels: { bold: "Strong" } });
 </script>
@@ -56,7 +56,7 @@ Wait for the element to be registered before reading its value or calling its me
 Pin the version to keep the same build. The module is also available on unpkg:
 
 ```html
-<script type="module" src="https://unpkg.com/tint-editor@0.2.1/tint-editor.js"></script>
+<script type="module" src="https://unpkg.com/tint-editor@0.2.2/tint-editor.js"></script>
 ```
 
 ## ES module with an import map<span id="import-map"></span>
@@ -65,7 +65,7 @@ Pin the version to keep the same build. The module is also available on unpkg:
 <script type="importmap">
   {
     "imports": {
-      "tint-editor": "https://cdn.jsdelivr.net/npm/tint-editor@0.2.1/tint-editor.js"
+      "tint-editor": "https://cdn.jsdelivr.net/npm/tint-editor@0.2.2/tint-editor.js"
     }
   }
 </script>
@@ -81,7 +81,7 @@ Place the import map before any module that imports Tint.
 ## Self-hosting the file<span id="self-host"></span>
 
 ```bash
-curl -LO https://cdn.jsdelivr.net/npm/tint-editor@0.2.1/tint-editor.js
+curl -LO https://cdn.jsdelivr.net/npm/tint-editor@0.2.2/tint-editor.js
 ```
 
 Serve the file with your site and use its URL in the script tag or import map.

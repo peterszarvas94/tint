@@ -6,6 +6,6 @@
 
 ## npm releases
 
-- Check the last published version with `npm view tint-editor version`. Update `package.json`, the lockfile and the site's CDN examples. Run `npm run build` and `npm run check`, and commit the generated files.
-- The publish-only GitHub Actions workflow `.github/workflows/publish.yml` runs on `master`. It checks the package and publishes new versions using npm Trusted Publishing (OIDC). It can also be run manually on `master`.
-- Verify with `npm view tint-editor@<version> version --prefer-online`, then tag the published commit and create the GitHub release.
+- Every PR to `master` needs a fresh version, including docs-only changes. Fetch and update from `origin/master`, then run `npm run release:prepare` for a patch or `npm run release:prepare -- <version>` for an explicit version. Commit the generated files. The build syncs CDN examples from `package.json`.
+- GitHub requires **Fresh release version** on an up-to-date PR. On merge, `publish.yml` publishes to npm with OIDC, tags that commit and creates the GitHub release. Retry a failed run on the same commit.
+- Verify `npm view tint-editor@<version> version gitHead --prefer-online`, review the GitHub release notes and check the deployed site.
