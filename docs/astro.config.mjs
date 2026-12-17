@@ -4,6 +4,7 @@ import { base, docsLinks } from '@peterszarvas94/docs/paths'
 import starlight from '@astrojs/starlight'
 import docs from '@peterszarvas94/docs'
 import { copyFileSync, mkdirSync } from 'node:fs'
+import { hostname } from 'node:os'
 import { dirname, resolve } from 'node:path'
 
 // Keep the standalone sample and bundle downloads on the same files as npm.
@@ -53,7 +54,7 @@ export default defineConfig({
   ],
   server: {
     host: '::',
-    allowedHosts: [process.env.DOCS_HOST || 'asimov'],
+    allowedHosts: [process.env.DOCS_HOST || hostname()],
   },
   vite: {
     plugins: [{
