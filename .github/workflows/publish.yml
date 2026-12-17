@@ -37,6 +37,10 @@ jobs:
             const { name, version } = JSON.parse(readFileSync("package.json", "utf8"));
             const versions = JSON.parse(execFileSync("npm", ["view", name, "versions", "--json", "--prefer-online"], { encoding: "utf8" }));
             const published = [versions].flat().includes(version);
+            if (published) {
+              const commit = execFileSync("npm", ["view", `${name}@${version}`, "gitHead", "--prefer-online"], { encoding: "utf8" }).trim();
+              if (commit !== process.env.GITHUB_SHA) throw new Error(`${name}@${version} belongs to another commit.`);
+            }
             appendFileSync(process.env.GITHUB_OUTPUT, `should_publish=${!published}\n`);
             console.log(published ? `${name}@${version} already published; skipping.` : `Publishing ${name}@${version}.`);
           '
@@ -52,3 +56,16 @@ jobs:
       - name: Publish to npm
         if: steps.check.outputs.should_publish == 'true'
         run: npm publish
+
+  release:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - run: bash scripts/github-release.sh Tint "$(node -p 'require("./package.json").version')"
+        env:
+          GH_TOKEN: ${{ github.token }}

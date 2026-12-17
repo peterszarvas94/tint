@@ -1,0 +1,29 @@
+name: Release version
+
+on:
+  pull_request:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    name: Fresh release version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - run: node scripts/prepare-release.js --check
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build
+      - run: git diff --exit-code
